@@ -22,6 +22,8 @@ export const rules = {
   jump: 7.65,
   slideDrag: 0.68,
   jumpBuffer: 0.12,
+  attackBuffer: 0.15,
+  playerSignatureStartup: 0.045,
   ledgeGrace: 0.09,
   slideBuffer: 0.15,
   slideCooldown: 0.95,

@@ -28,6 +28,29 @@ function setup(style = 0) {
   m.me.yaw = 0
   return m
 }
+for (const [id, style] of styles.entries()) {
+  check(style.name + ' responds on the next tick and releases its signature within 60 ms', () => {
+    const m = setup(id)
+    m.bot = () => empty()
+    m.me.ground = true
+    m.tick({ ...empty(), quick: true })
+    assert(m.events.some(e => e.type === 'technique' && e.who === id))
+    assert(m.forms.some(form => form.owner === id))
+    m.events.length = 0
+    m.tick({ ...empty(), signature: true })
+    assert(m.events.some(e => e.type === 'cast' && e.who === id))
+    let elapsed = rules.step
+    while (!m.events.some(e => e.type === 'release' && e.who === id) && elapsed < .060) {
+      m.tick(empty())
+      elapsed += rules.step
+    }
+    assert(m.events.some(e => e.type === 'release' && e.who === id))
+    assert(elapsed <= .060)
+    const bot = m.fighters[(id + 1) % styles.length]
+    m.actions(bot, { ...empty(), signature: true })
+    assert.equal(bot.cast?.age, 0, 'opponents keep the visible windup')
+  })
+}
 function castAt(id: number, range: number, wall = false) {
   const m = setup(id),
     a = m.me,

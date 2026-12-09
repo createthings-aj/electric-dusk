@@ -673,6 +673,32 @@
       @media(max-height:560px){#lobby{align-items:flex-start}.entry{margin-top:64px}.lower{bottom:7px}}
       .nameplate::after{content:"";display:block;height:3px;margin-top:2px;background:linear-gradient(to right,var(--swatch) 0 var(--life),#333748 var(--life))}
       .ult-label{font:700 10px/1.2 monospace;letter-spacing:.09em;margin-bottom:3px}
+      .under span {display:block;margin:7px 0;color:#e2e2e9;font-size:13px}
+      #panel {padding:12px}
+      .sheet {width:min(510px,100%);max-height:calc(100dvh - 24px);padding:clamp(16px,3vw,26px);overscroll-behavior:contain}
+      .sheet .buttons {margin:0 0 12px}
+      .sheet .buttons button {min-height:44px}
+      .sheet .buttons .primary {flex:1}
+      .essentials {display:flex;flex-wrap:wrap;gap:8px 15px;padding:10px 0 14px;font-size:13px}
+      .essentials span {white-space:nowrap}
+      .sheet details {border-top:1px solid #545968}
+      .sheet summary {min-height:44px;padding:12px 4px;font-weight:bold}
+      .sheet .controls {margin:4px 4px 12px;align-items:baseline;gap:8px 14px}
+      .sheet .settings {margin:0 0 6px}
+      .sheet .settings select {max-width:65%}
+      #guide-kit {line-height:1.45;color:#d2d5dd;font-size:14px}
+      .kit .attack-line {display:grid;grid-template-columns:7.5ch 1fr auto;gap:6px;align-items:baseline;margin:2px 0}
+      .attack-line b {font-size:clamp(12px,1.4vw,19px)}
+      .attack-line small {letter-spacing:0;white-space:nowrap}
+      .kit #kitcool {margin-top:4px;color:#cbd1d8}
+      #coil-state:empty {display:none}
+      .reticle.fired:not(.hit) {border-color:var(--el);box-shadow:0 0 0 2px #262636,0 0 0 4px var(--el)}
+      @media(max-width:600px){
+        .kit {max-width:none}
+        .kit .attack-line {grid-template-columns:auto 1fr;gap:2px 5px}
+        .attack-line small {grid-column:2}
+        .attack-line kbd {font-size:10px}
+      }
     </style>
   </head>
   <body>
@@ -687,7 +713,7 @@
         <h1>Electric<span>Dusk</span></h1>
         <div class="rules">First to 8 knockouts · 3 minutes · 3 rivals</div>
         <div class="fighters" aria-label="Select your fighter"></div>
-        <div class="kit-brief" aria-live="polite"><strong id="kit-weight"></strong><div id="kit-tip"></div><small id="kit-matchup"></small></div>
+        <div class="kit-brief" aria-live="polite"><strong id="kit-weight"></strong><div id="kit-tip"></div></div>
         <div class="config">
           <label
             >Bot difficulty
@@ -699,7 +725,7 @@
           >
         </div>
         <button class="primary" id="start" disabled>Loading fighters…</button>
-        <div class="under"><button class="link" id="guide">Controls &amp; settings</button></div>
+        <div class="under"><span>WASD to move · Click to attack</span> <button class="link" id="guide">Controls &amp; settings</button></div>
       </section>
       <div class="fighter-id">
         <span id="preview-style">Air</span><strong id="preview-move">Spiral Palm</strong>
@@ -726,8 +752,8 @@
           <small id="coil-state">COIL OFFLINE</small>
         </div>
         <div class="kit">
-          <small id="ready">SIGNATURE READY</small><strong id="kitname"></strong>
-          <div class="keys">LMB Strike · RMB <span id="tech-name">Technique</span> · F Combo</div>
+          <div class="attack-line"><kbd>Left click</kbd><b id="tech-name"></b><small id="quick-state"></small></div>
+          <div class="attack-line"><kbd>Right click</kbd><b id="kitname"></b><small id="ready"></small></div>
           <div class="keys" id="kitcool"></div>
         </div>
       </div>
@@ -750,38 +776,45 @@
     </div>
     <div id="panel" hidden>
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-        <div class="kicker">Electric Dusk / Transit Court</div>
         <h2 id="panel-title"></h2>
         <div id="result"></div>
-        <div id="help">
-          <div class="controls">
-            <b>W A S D</b><span>Move and strafe</span><b>Mouse / arrows</b><span>Look around</span
-            ><b>Shift / Space / C</b
-            ><span>Sprint / jump / slide. Steer with WASD. Hold Space to chain hops.</span
-            ><b>Left / right mouse</b><span>Signature strike / elemental technique</span><b>J / K</b
-            ><span>Keyboard alternatives for strike / quick attack</span><b>F</b
-            ><span>Close combo · chain three hits</span><b>Q / E / V</b
-            ><span>Face the attack to guard / elemental mobility / directional dodge</span><b>R</b><span>Surge ultimate at 100% · powers your signature</span><b>Tab / Esc or P</b
-            ><span>District plan and standings / pause</span>
-          </div>
-          <p>At walls, sprint into an Air ride with E, or angle Water’s ice run into the corner to bank. Tap Space to jump off either. Earth can face its Q wall and press E to fold a ramp. Fire can tap Space at the wall during Flare Step to kick away, then spend a second E in midair.</p>
-          <p>Air disperses Water, Water quenches Fire, Fire rekindles against Earth, and Earth anchors against Air. A perfect frontal guard stops damage in every pairing. Elemental attacks deal 15% extra to their favored target when the target is open. Hold Space and steer across your momentum to gain speed through successive hops.</p>
-          <p>
-            The west and east lift plates launch you onto the galleries. The yellow bank leads from the
-            central vent to the bridge. Gold coils in the four outer districts add 25% ultimate and give 7 seconds of faster quick attacks. Damage and successful counters also earn ultimate. Hold Tab to see which coils are ready.
-          </p>
+        <div class="buttons">
+          <button class="primary" id="continue">Resume match</button>
+          <button class="primary" id="again">Play again</button>
+          <button class="secondary" id="back">Fighter select</button>
         </div>
+        <div id="help">
+          <div class="essentials">
+            <span><kbd>WASD</kbd> Move</span><span><kbd>Left click</kbd> Attack</span><span><kbd>Right click</kbd> Signature</span>
+          </div>
+          <details id="bindings">
+            <summary>Controls</summary>
+            <div class="controls">
+              <kbd>Mouse / arrows</kbd><span>Aim</span>
+              <kbd>Shift</kbd><span>Sprint</span>
+              <kbd>Space</kbd><span>Jump · hold to chain jumps</span>
+              <kbd>C / Ctrl</kbd><span>Slide</span>
+              <kbd>Q</kbd><span>Guard</span>
+              <kbd>E</kbd><span>Elemental movement</span>
+              <kbd>V</kbd><span>Dodge in your movement direction</span>
+              <kbd>F</kbd><span>Close-range combo</span>
+              <kbd>R</kbd><span>Use Surge at full charge</span>
+              <kbd>Tab</kbd><span>Hold for map and scores</span>
+              <kbd>Esc / P</kbd><span>Pause or resume</span>
+              <kbd>K / J</kbd><span>Attack / signature on the keyboard</span>
+            </div>
+            <p id="guide-kit"></p>
+          </details>
+          <details id="preferences"><summary>Settings</summary>
         <div class="settings">
           <label><input type="checkbox" id="motion" /> Reduced camera motion</label
-          ><label><input type="checkbox" id="low" /> Lower effects and rendering resolution</label
+          ><label><input type="checkbox" id="low" /> Lower graphics quality</label
           ><label>Fighter artwork <select id="water-style"><option value="roster">Cel shading · masked roster</option><option value="voxel">Original voxel</option><option value="cel">Water · cel shading</option><option value="ink">Water · graffiti ink</option></select></label
           ><label><input type="checkbox" id="sound" /> Sound</label
-          ><label>Sensitivity <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
+          ><label>Mouse sensitivity <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
         </div>
-        <div class="buttons">
-          <button class="primary" id="continue">Resume</button
-          ><button class="secondary" id="again">Rematch</button
-          ><button class="secondary" id="back">Fighter select</button>
+            <button class="secondary" id="restart" hidden>Restart match</button>
+          </details>
         </div>
       </section>
     </div>

@@ -65,8 +65,8 @@ function choose(i: number) {
   $('#preview-move').textContent = s.move
   const kit = kits[i]
   $('#kit-weight').textContent = kit.weight + ' · ' + kit.health + ' HP · ' + kit.sprint.toFixed(1) + ' m/s sprint'
-  $('#kit-tip').textContent = kit.tip
-  $('#kit-matchup').textContent = 'Guard favors ' + styles[kit.beats].name + ' · pressured by ' + styles[kits.findIndex(other => other.beats === i)].name
+  $('#kit-tip').textContent = ['Ride walls and change direction in the air.', 'Carve ice around corners and pull rivals closer.', 'Raise cover and vault over it.', 'Chain dashes and kick off walls.'][i]
+  $('#guide-kit').textContent = kit.tip + ' Your guard counters ' + styles[kit.beats].name + '.'
   Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
@@ -141,7 +141,9 @@ function tone(
     stereo?.disconnect()
   }
 }
+let quickTapUntil = -1, signatureTapUntil = -1, attackFlashUntil = -1
 function resetInput() {
+  quickTapUntil = signatureTapUntil = attackFlashUntil = -1
   keys.clear()
   buttons.clear()
   pressed.clear()
@@ -174,6 +176,7 @@ function enter() {
     crypto.getRandomValues(new Uint32Array(1))[0],
   )
   feed.length = 0
+  hud.inert = false
   state = 'live'
   panel.hidden = lobby.hidden = true
   hud.hidden = false
@@ -200,9 +203,12 @@ function showPanel(which: 'help' | 'paused' | 'result') {
   acc = 0
   panel.hidden = false
   $('#help').hidden = which === 'result'
-  $('.settings').hidden = which === 'result'
+  for (const item of panel.querySelectorAll('details')) item.open = false
+  lobby.inert = true
+  hud.inert = true
   $('#continue').hidden = which === 'result'
-  $('#again').hidden = which === 'help'
+  $('#again').hidden = which !== 'result'
+  $('#restart').hidden = which !== 'paused'
   $('#back').hidden = which === 'help'
   $('#continue').textContent = which === 'help' ? 'Back to fighter select' : 'Resume match'
   $('#panel-title').textContent =
@@ -215,11 +221,13 @@ function resume() {
   if (state === 'help') {
     state = 'lobby'
     panel.hidden = true
-    $('#start').focus()
+    lobby.inert = false
+    $('#guide').focus()
     return
   }
   if (state !== 'paused') return
   armAudio()
+  hud.inert = false
   state = 'live'
   panel.hidden = true
   resetInput()
@@ -232,6 +240,7 @@ function toLobby() {
   stopPointer()
   panel.hidden = hud.hidden = true
   lobby.hidden = false
+  lobby.inert = false
   $('#start').focus()
   choose(selection)
 }
@@ -260,6 +269,7 @@ $('#start').onclick = enter
 $('#guide').onclick = () => showPanel('help')
 $('#continue').onclick = resume
 $('#again').onclick = enter
+$('#restart').onclick = enter
 $('#back').onclick = toLobby
 function look(dx: number, dy: number) {
   match.me.yaw -= dx * 0.0023 * settings.sens
@@ -326,8 +336,17 @@ function input() {
   c.guard = edge('KeyQ')
   c.ultimate = edge('KeyR')
   c.dodge = edge('KeyV')
-  c.signature = edge('Mouse0') || edge('KeyJ') || buttons.has(0) || key('KeyJ')
-  c.quick = edge('Mouse2') || edge('KeyK') || buttons.has(2) || key('KeyK')
+  // Remember a short tap through a frame boundary or the end of a cooldown.
+  const quickTap = edge('Mouse0'), quickKey = edge('KeyK')
+  const signatureTap = edge('Mouse2'), signatureKey = edge('KeyJ')
+  if (match.me.hp > 0) {
+    if (quickTap || quickKey) quickTapUntil = match.time + rules.attackBuffer
+    if (signatureTap || signatureKey) signatureTapUntil = match.time + rules.attackBuffer
+  } else {
+    quickTapUntil = signatureTapUntil = -1
+  }
+  c.quick = match.time <= quickTapUntil || buttons.has(0) || key('KeyK')
+  c.signature = match.time <= signatureTapUntil
   c.melee = edge('KeyF') || key('KeyF')
   match.me.yaw += (Number(key('ArrowLeft')) - Number(key('ArrowRight'))) * rules.step * 2.1
   match.me.pitch = Math.max(
@@ -347,6 +366,11 @@ function handleEvents() {
       near = distance < 26,
       pan = (-Math.cos(match.me.yaw) * dx + Math.sin(match.me.yaw) * dz) / Math.max(1, Math.hypot(dx, dz)),
       level = 1 / (1 + distance * 0.15)
+    if (own && (e.type === 'technique' || e.type === 'cast')) {
+      if (e.type === 'technique') quickTapUntil = -1
+      else signatureTapUntil = -1
+      attackFlashUntil = match.time + .11
+    }
     if (e.type === 'frag') {
       const msg = styles[e.who].name + ' › ' + styles[e.other!].name + '   /   ' + e.text
       feed.unshift({ s: msg, until: match.time + 4 })
@@ -421,21 +445,24 @@ function paintHUD() {
   $('.charge-panel').classList.toggle('coil',a.charge>0)
   $('.ult-track i').style.width = ult + '%'
   $('.ult-track').setAttribute('aria-valuenow',String(ult))
-  $('#coil-state').textContent = a.charge > 0 ? 'COIL · ' + a.charge.toFixed(1) + 's' : 'COIL OFFLINE'
+  $('#coil-state').textContent = a.charge > 0 ? 'COIL · ' + a.charge.toFixed(1) + 's' : ''
   $('#energy').textContent = String(Math.floor(a.energy))
   $('#ready').textContent =
     a.hp <= 0
       ? 'RESPAWNING'
       : a.cast && a.cast.age < s.release
-        ? 'WINDUP'
+        ? 'STRIKING'
         : a.signatureCD > 0
-          ? 'STRIKE · ' + a.signatureCD.toFixed(1) + ' s'
+          ? 'Ready in ' + a.signatureCD.toFixed(1) + ' s'
           : a.energy < s.energy
-            ? 'ENERGY RECHARGING'
-            : 'SIGNATURE READY'
-  const cooldown = (seconds: number) => (seconds > 0.05 ? seconds.toFixed(1) + 's' : 'ready')
-  $('#kitcool').textContent =
-    'Q ' + s.guard + ' ' + cooldown(a.guardCD) + '   ·   E ' + s.mobility + ' ' + (selection === 3 ? a.flareCharges + '/2' + (a.flareCharges < 2 ? ' · ' + cooldown(a.flareRefill) : '') : cooldown(a.mobilityCD))
+            ? 'Needs energy'
+            : 'Ready'
+  const guard = a.guardCD > .05 ? 'Guard ' + a.guardCD.toFixed(1) + 's' : 'Guard'
+  const move = selection === 3 ? 'Move ' + a.flareCharges + '/2'
+    : a.mobilityCD > .05 ? 'Move ' + a.mobilityCD.toFixed(1) + 's' : 'Move'
+  $('#kitcool').textContent = 'Q ' + guard + '   ·   E ' + move
+  $('#quick-state').textContent = selection === 2 && !a.ground ? 'Land to attack'
+    : a.shotCD > .05 ? a.shotCD.toFixed(1) + 's' : ''
   const mid = $('.mid')
   mid.hidden = a.hp > 0 && match.time > noteUntil
   mid.textContent = a.hp <= 0 ? 'Return to court · ' + Math.max(0, a.dead).toFixed(1) + ' s' : note
@@ -462,9 +489,10 @@ function frame(now: number) {
     acc += dt
     while (acc >= rules.step && !match.ended) {
       match.tick(input())
+      handleEvents()
       acc -= rules.step
     }
-    handleEvents()
+    $('.reticle').classList.toggle('fired', match.time < attackFlashUntil)
     view.render(match, match.time, dt, Math.min(1, acc / rules.step))
     statsClock -= dt
     if (statsClock <= 0) {

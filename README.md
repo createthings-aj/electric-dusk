@@ -11,7 +11,7 @@ Pick Air, Water, Earth, or Fire and fight three bots in Transit Court. Reach eig
 | Earth | Fault Stomp | Wall ramp |
 | Fire | Cinder Punch | Wall kick |
 
-Use WASD to move, Shift to sprint, Space to jump, and C to slide. Left-click or press J for your signature. Right-click or press K for your elemental technique. Q guards, E activates mobility, and R spends a full Surge meter. Open **Controls & settings** in fighter select for the full controls.
+Use WASD to move, Shift to sprint, Space to jump, and C to slide. Left-click or press K for a quick elemental attack. Hold to repeat. Right-click or tap J for your signature. Q guards, E activates mobility, and R spends a full Surge meter. Open **Controls & settings** in fighter select for the full controls.
 
 ## Run locally
 

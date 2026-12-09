@@ -701,7 +701,8 @@ export class Match {
       a.signatureCD = S[a.id].cooldown
       a.cast = {
         surge,
-        age: 0,
+        // Enter the player clip just before contact. Effects and damage share this clock.
+        age: a.id === this.player ? S[a.id].release - R.playerSignatureStartup : 0,
         origin: a.p.clone(),
         yaw: a.yaw,
         pitch: a.pitch,
@@ -712,7 +713,7 @@ export class Match {
       this.emit('cast', a.id)
       return
     }
-    if (a.cast && a.cast.age < S[a.id].release + 0.23) return
+    if (a.cast && a.cast.age < S[a.id].release + (a.id === this.player ? .10 : .23)) return
     if (c.melee && a.meleeCD <= 0) {
       a.safe = 0
       a.meleeCD = R.meleeCadence
