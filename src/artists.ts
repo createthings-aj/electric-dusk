@@ -1,0 +1,506 @@
+import { rosterIllustration } from './celRoster'
+import { graffitiInk } from './graffitiInk'
+import { waterIllustration } from './celWater'
+import { locomotion } from './locomotion'
+import { rockWallPool } from './earthWall'
+import { defenceArt } from './defenceArt'
+import * as T from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { scene, camera, renderer, updateTurbine } from './art/strike/court'
+import { effectsQuality } from './art/breaker/elements'
+import { makeFX, renderRefraction } from './art/reach/elements'
+import files from './art/breaker/models.json'
+import { styles as S, rules, kits } from './tuning'
+import { createTechniqueArt } from './techniqueArt'
+import { Match, Fighter, facing } from './sim'
+import { supplies } from './level'
+const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
+const mat = (color: string | number, opacity = 1) =>
+  new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 })
+function mesh(g: T.BufferGeometry, m: T.Material, parent: T.Object3D = scene) {
+  const o = new T.Mesh(g, m)
+  parent.add(o)
+  return o
+}
+const vis = (o: T.Object3D, value: boolean) => {
+  o.visible = value
+  return value
+}
+renderer.outputColorSpace = T.SRGBColorSpace
+scene.add(new T.HemisphereLight(0xfff3f0, 0xcdabd2, 1.53))
+for (const [x, y, z, intensity, color] of [
+  [4, 8, 5, 2.3, 0xffe4d0],
+  [-5, 3, -4, 2.0, 0x9badff],
+]) {
+  const l = new T.DirectionalLight(color, intensity)
+  l.position.set(x, y, z)
+  scene.add(l)
+}
+const loader = new GLTFLoader()
+function armsGeometry(mesh: T.SkinnedMesh) {
+  const g = mesh.geometry,
+    weights = g.getAttribute('skinWeight'),
+    joints = g.getAttribute('skinIndex'),
+    index = g.index!
+  const isArm = mesh.skeleton.bones.map((b) =>
+    /^(UpperArm|Forearm|Hand|Thumb|Index|Middle|Ring|Little|Pinky)/.test(b.name),
+  )
+  const keep = new Uint8Array(weights.count)
+  for (let i = 0; i < keep.length; i++) {
+    for (let k = 0; k < 4; k++)
+      if (weights.getComponent(i, k) > 0.45 && isArm[joints.getComponent(i, k)]) {
+        keep[i] = 1
+        break
+      }
+  }
+  const triangles = []
+  for (let k = 0; k < index.count; k += 3) {
+    const a = index.getX(k),
+      b = index.getX(k + 1),
+      c = index.getX(k + 2)
+    if (keep[a] && keep[b] && keep[c]) triangles.push(a, b, c)
+  }
+  const first = new T.BufferGeometry()
+  for (const [n, a] of Object.entries(g.attributes)) first.setAttribute(n, a)
+  first.setIndex(triangles)
+  return first
+}
+export async function loadFighter(file: string, i: number) {
+  const data = await new Response(
+    new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))])
+      .stream()
+      .pipeThrough(new DecompressionStream('gzip')),
+  ).arrayBuffer()
+  const gltf = await loader.parseAsync(data, ''),
+    root = new T.Group()
+  root.add(gltf.scene)
+  scene.add(root)
+  const mix = new T.AnimationMixer(gltf.scene)
+  mix.clipAction(gltf.animations.at(-1)!).play()
+  const joint = (n: string) => gltf.scene.getObjectByName(n)!
+  const pos = (n: string) => joint(n).getWorldPosition(vec())
+  mix.setTime(S[i].release)
+  root.updateMatrixWorld(true)
+  let anchor = pos(i === 2 ? 'Foot_R' : 'Hand_R')
+  if (i === 2) anchor.y = 0.022
+  const path = []
+  for (let k = 0; k <= 128; k++) {
+    mix.setTime(k / 40)
+    root.updateMatrixWorld(true)
+    path.push([pos('Hand_R'), pos('Hand_L')])
+  }
+  if (i === 3) anchor = path[Math.round(S[i].release * 40)][0].clone().add(vec(0.015, 0.015, 0.11))
+  const fx = makeFX(i, anchor, path, S[i].release)
+  scene.add(fx.root)
+  fx.root.visible = false
+  const suit = gltf.scene.getObjectByProperty('isSkinnedMesh', true) as T.SkinnedMesh
+  suit.frustumCulled = false
+  const full = suit.geometry,
+    arms = armsGeometry(suit)
+  const shadow = mesh(new T.CircleGeometry(1, 28), mat(0x231e37, 0.38))
+  shadow.rotation.x = -Math.PI / 2
+  shadow.scale.set(0.43, 0.3, 1)
+  const shield = new T.Group()
+  scene.add(shield)
+  if (i === 1) {
+    const ice = new T.IcosahedronGeometry(1, 0)
+    for (let k = -2; k <= 2; k++) {
+      const plate = mesh(ice, mat(k % 2 ? 0x86e3ff : 0xbff7f6, 0.58), shield)
+      plate.position.set(k * 0.23, 0.04 - Math.abs(k) * 0.08, 0.65 - k * k * 0.045)
+      plate.scale.set(0.19, 0.57 - Math.abs(k) * 0.06, 0.11)
+      plate.rotation.z = -k * 0.12
+    }
+  } else if (i !== 2) {
+    const wind = i === 0
+    const arc = new T.TorusGeometry(wind ? 0.53 : 0.43, wind ? 0.025 : 0.065, 4, 13, wind ? 2.9 : 1.9)
+    for (let k = 0; k < 3; k++) {
+      const ribbon = mesh(arc, mat(wind ? 0xc4ffe8 : k % 2 ? 0xffdc66 : 0xff7340, 0.88), shield)
+      ribbon.position.set(0, 0.04, 0.63 + k * 0.07)
+      ribbon.rotation.set(0.26 * (k - 1), 0.1, k * 2.09)
+    }
+  }
+  shield.visible = false
+  const ride = mesh(new T.TorusGeometry(0.38, 0.035, 5, 22), mat(S[i].color, 0.84))
+  ride.rotation.x = Math.PI / 2
+  ride.visible = false
+  const label = document.createElement('span')
+  label.className = 'nameplate'
+  label.textContent = S[i].name.toUpperCase()
+  label.style.setProperty('--swatch', S[i].color)
+  document.querySelector('#hud')!.append(label)
+  label.hidden = true
+  const bracket = document.createElement('i')
+  bracket.className = 'foe-outline'
+  bracket.hidden = true
+  bracket.style.color = S[i].color
+  document.querySelector('#hud')!.append(bracket)
+  const bones = [
+    'Thigh_R',
+    'Thigh_L',
+    'Shin_R',
+    'Shin_L',
+    'UpperArm_R',
+    'UpperArm_L',
+    'Forearm_R',
+    'Forearm_L',
+    'Chest',
+    'Foot_R',
+    'Foot_L',
+  ].map(n => joint(n) as T.Bone)
+  mix.setTime(0)
+  const pose = [...new Set(gltf.animations.at(-1)!.tracks.map(track => track.name.split('.')[0]))].map(name => {
+    const bone = joint(name)
+    return { bone, rest: bone.quaternion.clone(), sampled: bone.quaternion.clone() }
+  })
+  const hips = joint('Hips'), restHips = hips.position.clone(), sampledHips = restHips.clone()
+  const hands = [joint('Hand_L'), joint('Hand_R')]
+  return { root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
+}
+type Artist = Awaited<ReturnType<typeof loadFighter>>
+const drawTechniques = createTechniqueArt(scene)
+const pickupModels = supplies.map((s) => {
+  const group = new T.Group()
+  scene.add(group)
+  group.scale.setScalar(1.25)
+  group.position.set(s.x, s.y + 0.53, s.z)
+  const color = s.kind === 'charge' ? '#ffe26f' : s.kind === 'health' ? '#ff7771' : '#63efdc',
+    shell = mat(color),
+    plate = mesh(new T.CylinderGeometry(0.4, 0.46, 0.075, 8), mat('#333444'))
+  plate.position.set(s.x, s.y + 0.045, s.z)
+  if (s.kind === 'health') {
+    for (const [w, h] of [
+      [0.43, 0.14],
+      [0.14, 0.43],
+    ])
+      mesh(new T.BoxGeometry(w, h, 0.145), shell, group)
+  } else if (s.kind === 'charge') {
+    for (const y of [-0.18, 0.18]) {
+      const coil = mesh(new T.TorusGeometry(0.31, 0.057, 4, 8), shell, group)
+      coil.rotation.x = Math.PI / 2
+      coil.position.y = y
+    }
+    mesh(new T.OctahedronGeometry(0.24, 0), mat('#fff7cf'), group)
+  } else {
+    const crystal = mesh(new T.OctahedronGeometry(0.29, 0), shell, group)
+    crystal.scale.set(0.68, 1.25, 0.68)
+  }
+  const ring = mesh(new T.TorusGeometry(0.32, 0.02, 4, 18), shell, group)
+  ring.rotation.x = Math.PI / 2
+  ring.position.y = -0.22
+  return { group, plate }
+})
+const drawDefence = defenceArt(scene)
+const drawWall = rockWallPool(scene)
+const emberPools = Array.from({ length: 4 }, () => {
+  const m = mesh(new T.CircleGeometry(0.83, 12), mat('#f89538', 0.46))
+  m.rotation.x = -Math.PI / 2
+  m.visible = false
+  return m
+})
+export class ArenaView {
+  rigs: Artist[] = []
+  low = false
+  reduced = false
+  selected = 0
+  private artStyle: 'voxel'|'cel'|'ink'|'roster' = 'voxel'
+  private originalLooks: Pick<Artist,'full'|'arms'>[] = []
+  private originalMaterials: (T.Material|T.Material[])[] = []
+  private illustrations = new Map<string, ReturnType<typeof waterIllustration> & {arms:T.BufferGeometry}>()
+  private activeShells: (T.SkinnedMesh|undefined)[] = []
+
+  // Existing Water-only studies and preferences keep their original meaning.
+  setWaterLook(style:'voxel'|'cel'|'ink') { this.setArtwork(style) }
+
+  setArtwork(style:'voxel'|'cel'|'ink'|'roster') {
+    this.artStyle=style
+    for (const [i,rig] of this.rigs.entries()) {
+      const original=this.originalLooks[i] ??= {full:rig.full, arms:rig.arms}
+      this.originalMaterials[i] ??= rig.suit.material
+      const medium=style==='roster' ? 'cel' : i===1 ? style : 'voxel'
+      const key=i+'-'+(style==='roster'?'masked':medium)
+      let look=this.illustrations.get(key)
+      if (!look && medium!=='voxel') {
+        const model=i===1 ? waterIllustration(rig.suit,medium==='cel',style==='roster') : rosterIllustration(rig.suit,i as 0|2|3)
+        if (medium==='ink') {
+          const ink=graffitiInk()
+          model.material.dispose()
+          model.shell.material.dispose()
+          model.material=ink.material
+          model.shell.material=ink.outline
+        }
+        rig.suit.geometry=model.geometry
+        look={...model,arms:armsGeometry(rig.suit)}
+        this.illustrations.set(key,look)
+      }
+      const oldShell=this.activeShells[i]
+      if(oldShell) oldShell.visible=false
+      this.activeShells[i]=look?.shell
+      rig.full=look?.geometry ?? original.full
+      rig.arms=look?.arms ?? original.arms
+      rig.suit.material=look?.material ?? this.originalMaterials[i]
+      rig.suit.geometry=rig.full
+      if(look){look.shell.visible=true;look.shell.geometry=rig.full}
+    }
+  }
+  private updateOutline(i:number,geometry:T.BufferGeometry) {
+    const shell=this.activeShells[i]
+    if(shell) shell.geometry=geometry
+  }
+  async load() {
+    this.rigs = await Promise.all(files.map(loadFighter))
+    this.setArtwork(this.artStyle)
+    this.resize()
+  }
+  resize() {
+    effectsQuality.low = this.low
+    renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.83 : 1.35))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+  preview(style: number, t: number) {
+    updateTurbine(this.reduced ? 0 : t)
+    this.selected = style
+    for (const [i, r] of this.rigs.entries()) {
+      r.bracket.hidden = r.label.hidden = true
+      r.fx.root.visible = r.ride.visible = r.shield.visible = false
+      r.root.visible = r.shadow.visible = i === style
+      if (i !== style) continue
+      r.root.position.set(0, 0.017, 7.2)
+      r.root.rotation.set(0, -0.28 + (!this.reduced ? Math.sin(t * 0.3) * 0.12 : 0), 0)
+      r.root.scale.setScalar(1)
+      r.suit.geometry = r.full
+      this.updateOutline(i,r.full)
+      ;(r.suit.material as T.MeshStandardMaterial).emissive?.setScalar(0)
+      r.mix.setTime(0)
+      for (const joint of r.pose) {
+        joint.bone.quaternion.copy(joint.rest)
+        joint.sampled.copy(joint.rest)
+      }
+      r.hips.position.copy(r.restHips)
+      r.sampledHips.copy(r.restHips)
+      r.shadow.position.set(0, 0.012, 7.2)
+    }
+    for (const p of pickupModels) p.group.visible = p.plate.visible = false
+    drawDefence()
+    drawTechniques([])
+    drawWall()
+    for (const m of emberPools) m.visible = false
+    camera.fov = 34
+    const distance = Math.max(3.72, 3.5 / camera.aspect)
+    camera.position.set(-0.2, 1.15, 7.2 + distance)
+    const target = vec(-distance * 0.14 * camera.aspect, 0.96, 7.2)
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+  }
+  private cameraMatch?: Match
+  private stanceEye = rules.eye
+  render(match: Match, gameTime: number, dt: number, alpha: number) {
+    updateTurbine(this.reduced ? 0 : gameTime)
+    const me = match.me,
+      targetEye = me.sliding > 0 ? 0.89 : rules.eye
+    if (this.cameraMatch !== match) {
+      this.stanceEye = targetEye
+      camera.fov = 78
+      this.cameraMatch = match
+    }
+    this.stanceEye += (targetEye - this.stanceEye) * (1 - Math.exp(-dt * 17))
+    const eye = this.stanceEye
+    const landing = Math.min(1,me.landingAge/.20)
+    const compression = this.reduced ? 0 : .047 * Math.sin(Math.PI*landing)*(1-landing)*me.landingLoad
+    const bob =
+      !this.reduced && me.ground
+        ? Math.sin(me.stride * 2) * Math.min(0.022, Math.hypot(me.vel.x, me.vel.z) * 0.003)
+        : 0
+    const targetFov =
+      78 + (this.reduced ? 0 : Math.min(4, Math.max(0, Math.hypot(me.vel.x, me.vel.z) - kits[me.id].walk) * 0.8))
+    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 9))
+    camera.updateProjectionMatrix()
+    camera.position.lerpVectors(me.previousP, me.p, alpha).y += eye + bob + me.stairOffset - compression
+    const look = facing(me.yaw, me.pitch)
+    camera.lookAt(camera.position.clone().add(look))
+    if (me.hp <= 0) {
+      camera.position.y = me.p.y + 2.7
+      camera.position.addScaledVector(facing(me.yaw, 0), -1.4)
+      camera.lookAt(me.p.clone().add(vec(0, 0.65, 0)))
+    }
+    camera.updateMatrixWorld(true)
+    for (const [i, r] of this.rigs.entries()) {
+      const a = match.fighters[i],
+        own = i === match.player,
+        cast = a.cast,
+        position = vec().lerpVectors(a.previousP, a.p, alpha)
+      r.root.visible = a.hp > 0
+      r.shadow.visible = a.hp > 0 && !own
+      r.bracket.hidden = r.label.hidden = true
+      r.suit.geometry = own ? r.arms : r.full
+      this.updateOutline(i,r.suit.geometry)
+      r.root.position.copy(position)
+      r.root.position.y += 0.014
+      const recover = cast ? T.MathUtils.smoothstep(cast.age - S[i].release, 0.23, 0.72) : 1
+      const offset = cast?.locked ? cast.yaw - a.yaw : 0
+      const strikeYaw = a.yaw + Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - recover)
+      r.root.rotation.set(0, own ? a.yaw : strikeYaw, 0)
+      r.root.scale.setScalar(own ? 0.72 : 1)
+      if (own) {
+        // Pivot the first-person arms about the eye as the aim pitches.
+        const pitch = a.pitch,
+          base = vec(0, eye, 0),
+          offset = base
+            .clone()
+            .multiplyScalar(0.72)
+            .applyAxisAngle(vec(1, 0, 0), -pitch)
+            .applyAxisAngle(vec(0, 1, 0), a.yaw)
+        r.root.position.add(base.sub(offset))
+        r.root.position.y += me.stairOffset
+        r.root.rotation.set(-pitch, a.yaw, 0, 'YXZ')
+        r.root.position.addScaledVector(facing(a.yaw, pitch), 0.23)
+        r.root.position.y -= 0.11
+      }
+      // Restore the sampled clip before applying the next frame's locomotion offsets.
+      // Three's mixer skips writes to unchanged tracks, including a held pose.
+      for (const joint of r.pose) joint.bone.quaternion.copy(joint.sampled)
+      r.hips.position.copy(r.sampledHips)
+      r.mix.setTime(cast ? Math.min(cast.age, S[i].clip - 0.0001) : 0)
+      for (const joint of r.pose) {
+        joint.sampled.copy(joint.bone.quaternion)
+        joint.bone.quaternion.slerp(joint.rest, recover)
+      }
+      r.sampledHips.copy(r.hips.position)
+      r.hips.position.lerp(r.restHips, recover)
+      const [tr, tl, sr, sl, ur, ul, fr, fl, ch] = r.bones
+      locomotion(a,strikeYaw,r.bones,r.hips as T.Bone,recover,own)
+      const jab = a.gesture > 0 ? Math.sin(Math.PI * a.gesture / 0.2) * recover : 0
+      ur.rotateX(-jab * .66)
+      ul.rotateX(a.combo % 2 ? -jab * .52 : 0)
+      if (a.formTime > 0 && recover > 0) {
+        const progress = 1 - a.formTime / S[i].duration
+        const bend = Math.sin(Math.PI * Math.max(0,progress)) * recover
+        const arm = a.handSide > 0 ? ur : ul
+        const wrist = a.handSide > 0 ? fr : fl
+        if (i === 0) {
+          ch.rotateY(a.handSide * bend * 0.58)
+          arm.rotateY(-a.handSide * bend * 0.95)
+          arm.rotateX(-0.45 * bend)
+        } else if (i === 1) {
+          arm.rotateZ(a.handSide * bend * 0.5)
+          wrist.rotateY(a.handSide * Math.sin(progress * Math.PI * 2) * 0.76)
+          ch.rotateY(a.handSide * bend * 0.30)
+          ul.rotateX(-bend * 0.32)
+        } else if (i === 2) {
+          ch.rotateX(bend * 0.31)
+          tr.rotateX(-bend * 0.48); sr.rotateX(bend * 0.62)
+          ur.rotateX(-bend * 0.84); ul.rotateX(-bend * 0.84)
+        } else {
+          arm.rotateX(-bend * 0.92)
+          wrist.rotateY(a.handSide * bend * 0.32)
+          ch.rotateY(a.handSide * bend * 0.39)
+        }
+      }
+      if (recover && (a.ride > 0 || a.glide > 0 || a.sliding > 0 || a.dash > .05)) {
+        const low = a.sliding > 0
+        tr.rotateX(-recover * (low ? 0.91 : 0.53))
+        tl.rotateX(-recover * (low ? 0.32 : 0.23))
+        sr.rotateX(0.74 * recover)
+        sl.rotateX(0.43 * recover)
+        ch.rotateX((low ? 0.22 : -0.12) * recover)
+        if (low && !own) r.root.position.y -= 0.20 * recover
+      }
+      if (a.guard > 0) {
+        const set = Math.min(1, (rules.guardTime-a.guard)*18, a.guard*12) * recover
+        const contact = Math.min(1, a.counterFX*5)
+        ch.rotateY([.42,-.22,0,.5][i]*set)
+        ch.rotateX((i===2?.32:-.1)*set - contact*.16)
+        ur.rotateX(-[.77,.95,.76,1.0][i]*set)
+        ul.rotateX(-[.42,.95,.76,.53][i]*set)
+        fr.rotateY((.58+contact*.22)*set)
+        fl.rotateY(-(.58+contact*.22)*set)
+        if(i===2){tr.rotateX(-.48*set);tl.rotateX(-.48*set);sr.rotateX(.75*set);sl.rotateX(.75*set)}
+      }
+      if(a.rail && !own && recover>.01){
+        const side=a.surfaceNormal.x*Math.cos(a.yaw)-a.surfaceNormal.z*Math.sin(a.yaw)
+        r.root.rotateZ(-side*(i===0?.49:.31)*recover)
+        ch.rotateY(side*.24*recover)
+        tr.rotateX(-.28*recover)
+        sr.rotateX(.38*recover)
+      }
+      if(!own && i===3 && a.kickFX>0){
+        const side=a.surfaceNormal.x*Math.cos(a.yaw)-a.surfaceNormal.z*Math.sin(a.yaw)
+        const push=Math.min(1,a.kickFX/.20)*recover
+        const [thigh,shin]=side<0?[tr,sr]:[tl,sl]
+        thigh.rotateZ((side<0?-1:1)*push*.85)
+        thigh.rotateX(-.50*push)
+        shin.rotateX(.32*push)
+        ch.rotateZ(side*.32*push)
+      }
+      const hit = Math.max(0, a.flash / 0.15)
+      if (!own) ch.rotateX(-0.22 * hit)
+      const material = r.suit.material as T.MeshStandardMaterial
+      if (material.emissive) material.emissive.setRGB(hit * 0.48, hit * 0.28, hit * 0.13)
+      r.shadow.position.set(position.x, a.groundY + 0.02, position.z)
+      if (vis(r.shield, a.hp > 0 && a.guard > 0 && i !== 2)) {
+        r.shield.position.copy(position).y += a.sliding > 0 ? 0.76 : 1.12
+        r.shield.rotation.set(0, a.yaw, i === 1 ? 0 : gameTime * (i === 0 ? 6 : -8), 'YXZ')
+        r.shield.scale.setScalar(a.counterSpent ? 1.16 : 1)
+      }
+      if (vis(r.ride, a.hp > 0 && (a.ride > 0 || a.glide > 0 || a.dash > 0.02))) {
+        r.ride.position.copy(position).y += 0.13
+        r.ride.rotation.z = gameTime * 6
+        r.ride.scale.setScalar(
+          a.ride > 0 ? 1.35 * Math.max(0.22, Math.min(1, (0.92 - a.ride) * 12, a.ride * 10)) : 0.85,
+        )
+      }
+      if (cast && !cast.blocked && a.hp > 0) {
+        r.fx.root.position.copy(cast.origin)
+        r.fx.root.rotation.set(-cast.pitch, cast.yaw, 0, 'YXZ')
+        r.fx.update(cast.age - S[i].release)
+      } else r.fx.root.visible = false
+      if (
+        !own &&
+        a.hp > 0 &&
+        me.hp > 0 &&
+        a.p.distanceTo(me.p) < 21 &&
+        match.los(camera.position, a.p.clone().add(vec(0, 1.45, 0)))
+      ) {
+        const screen = position
+          .clone()
+          .add(vec(0, 2.08, 0))
+          .project(camera)
+        if (screen.z < 1 && screen.z > 0 && Math.abs(screen.x) < 0.96 && Math.abs(screen.y) < 0.93) {
+          r.label.textContent = S[i].name.toUpperCase() + '  ' + Math.ceil(a.hp) + ' HP'
+          r.label.style.setProperty('--life', (100 * a.hp / a.maxHealth) + '%')
+          r.label.hidden = false
+          r.label.style.left = (screen.x * 0.5 + 0.5) * 100 + '%'
+          r.label.style.top = (-screen.y * 0.5 + 0.5) * 100 + '%'
+          const foot = position.clone().project(camera),
+            height = Math.max(4, (screen.y - foot.y) * 0.5 * innerHeight)
+          r.bracket.hidden = false
+          r.bracket.style.left = (screen.x * 0.5 + 0.5) * 100 + '%'
+          r.bracket.style.top = (0.5 - (foot.y + screen.y) * 0.25) * 100 + '%'
+          r.bracket.style.setProperty('--bracket-height', height + 'px')
+          r.bracket.style.setProperty('--bracket-width', height * 0.38 + 'px')
+        }
+      }
+    }
+    drawDefence(match)
+    drawTechniques(match.forms, gameTime, (f, out) => this.rigs[f.owner].hands[Number(f.hand > 0)].getWorldPosition(out))
+    pickupModels.forEach(({ group, plate }, i) => {
+      const p = match.pickups[i]
+      plate.visible = true
+      group.visible = p.wait <= 0
+      group.rotation.y = gameTime * 1.8
+      group.position.y = p.y + 0.53 + (this.reduced ? 0 : Math.sin(gameTime * 3 + i) * 0.065)
+    })
+    drawWall(match.walls[0])
+    emberPools.forEach((m, i) => {
+      const h = match.hazards[i]
+      if (vis(m, !!h)) {
+        m.position.copy(h.p)
+        ;(m.material as T.MeshBasicMaterial).opacity = 0.25 + h.life * 0.23
+      }
+    })
+    renderRefraction(scene, camera)
+    renderer.render(scene, camera)
+  }
+}

@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#202636" />
+    <title>Electric Dusk — Transit Court</title>
+    <style>
+      :root {
+        --ink: #171c29;
+        --paper: #f5f2e9;
+        --lime: #f2d45d;
+        --muted: #b4bac6;
+        --el: #cdf3d8;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--ink);
+        color: var(--paper);
+        font:
+          15px Arial,
+          Helvetica,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #ffe688;
+        outline-offset: 3px;
+      }
+      button {
+        color: inherit;
+        border: 0;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      main,
+      canvas,
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #stage {
+        pointer-events: none;
+      }
+      .top {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 3vw;
+        z-index: 1;
+        background: linear-gradient(#151924b5, transparent);
+        font-weight: 800;
+        letter-spacing: 0.07em;
+      }
+      .word {
+        font: italic 900 20px/1 Arial;
+        letter-spacing: -1px;
+      }
+      .route {
+        font: 700 12px/1.2 monospace;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      .top .route {
+        background: var(--ink);
+        padding: 9px 13px;
+        border-left: 4px solid var(--lime);
+      }
+      #lobby {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        background: linear-gradient(90deg, #181d2bec 0%, #1d2232ee 32%, #1d2331b5 43%, transparent 64%);
+        overflow-y: auto;
+      }
+      .entry {
+        width: min(46%, 600px);
+        margin: 78px 0 46px 5vw;
+      }
+      .kicker {
+        color: var(--lime);
+        font: 700 12px monospace;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+      }
+      h1 {
+        font:
+          italic 900 clamp(45px, 6.1vw, 96px) / 0.86 'Arial Black',
+          Arial,
+          sans-serif;
+        letter-spacing: -0.07em;
+        text-transform: uppercase;
+        margin: 12px 0 14px;
+      }
+      h1 span {
+        display: block;
+        color: var(--lime);
+      }
+      .rules {
+        color: #d9dce1;
+        font-size: 15px;
+        margin-bottom: 22px;
+      }
+      .fighters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .pick {
+        min-height: 48px;
+        text-align: left;
+        padding: 10px 13px 9px;
+        background: #2c3242;
+        border-left: 4px solid var(--swatch);
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .pick b {
+        font: italic 900 20px/1 Arial;
+      }
+      .pick small {
+        color: #c8cbd2;
+        font-size: 12px;
+      }
+      .pick[aria-pressed='true'] {
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .pick[aria-pressed='true'] small {
+        color: #414655;
+      }
+      .config {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 17px 0;
+      }
+      .config label,
+      .settings label {
+        color: #dedfe4;
+        font-size: 14px;
+      }
+      .config select {
+        margin-left: 8px;
+        background: #292f3c;
+        color: white;
+        border: 1px solid #647080;
+        padding: 8px;
+      }
+      .primary,
+      .secondary {
+        min-height: 44px;
+        padding: 11px 18px;
+        font-weight: 800;
+      }
+      .primary {
+        background: var(--lime);
+        color: var(--ink);
+        text-transform: uppercase;
+        font-style: italic;
+        letter-spacing: 0.04em;
+      }
+      .primary:hover {
+        background: #ffe78a;
+      }
+      .secondary {
+        background: #343b49;
+      }
+      .entry > .primary {
+        width: 100%;
+        font-size: 18px;
+      }
+      .under {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-top: 10px;
+      }
+      .link {
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        padding: 6px 0;
+        color: #d2d6df;
+        font-size: 13px;
+      }
+      .fighter-id {
+        position: absolute;
+        right: 5%;
+        bottom: 8%;
+        text-align: right;
+        pointer-events: none;
+      }
+      .fighter-id strong {
+        display: block;
+        font: italic 900 clamp(31px, 4vw, 64px) / 1 Arial;
+        letter-spacing: -0.045em;
+        color: var(--paper);
+        text-shadow: 0 2px 8px #20243088;
+      }
+      .fighter-id span {
+        display: inline-block;
+        padding: 6px 10px;
+        background: var(--el);
+        color: var(--ink);
+        font: bold 12px monospace;
+        text-transform: uppercase;
+      }
+      #panel {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #111624b8;
+        z-index: 4;
+        overflow: auto;
+      }
+      .sheet {
+        width: min(560px, 94vw);
+        max-height: 92dvh;
+        overflow: auto;
+        background: #202635;
+        border-top: 5px solid var(--lime);
+        padding: 24px 28px;
+        box-shadow: 0 15px 70px #1118;
+      }
+      .sheet h2 {
+        font: italic 900 35px/1.1 Arial;
+        letter-spacing: -0.045em;
+        margin: 7px 0 17px;
+      }
+      .sheet h3 {
+        font: 700 14px Arial;
+        margin: 17px 0 6px;
+      }
+      .buttons {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+      .settings {
+        display: grid;
+        gap: 10px;
+        background: #2c3242;
+        padding: 12px 14px;
+        margin-top: 12px;
+      }
+      .settings label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .settings input[type='range'] {
+        max-width: 130px;
+      }
+      .controls {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 7px 14px;
+        font-size: 13px;
+        margin: 12px 0;
+      }
+      .controls b,
+      kbd {
+        font: 700 12px monospace;
+        color: #f1d77c;
+      }
+      .controls span {
+        color: #e5e6eb;
+      }
+      .score-line {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 3px;
+        border-bottom: 1px solid #515867;
+      }
+      .score-line.me {
+        color: var(--lime);
+      }
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        user-select: none;
+      }
+      .matchbar {
+        position: absolute;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        background: var(--ink);
+        border-top: 3px solid var(--lime);
+        align-items: center;
+        gap: 17px;
+        padding: 8px 16px;
+        font: 700 14px monospace;
+      }
+      .matchbar b {
+        font-size: 20px;
+        color: var(--lime);
+      }
+      .feed {
+        position: absolute;
+        right: 2.3%;
+        top: 62px;
+        text-align: right;
+        display: grid;
+        gap: 4px;
+      }
+      .feed div {
+        justify-self: end;
+        background: #1b202de8;
+        padding: 5px 9px;
+        font: 12px monospace;
+      }
+      .reticle {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 12px;
+        height: 12px;
+        border: 2px solid white;
+        box-shadow: 0 0 0 1px #181b22;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .reticle::after {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        background: #eaece6;
+        border-radius: 50%;
+      }
+      .reticle.hit {
+        border-color: #ffd458;
+        transform: translate(-50%, -50%) scale(1.45);
+      }
+      .lower {
+        position: absolute;
+        bottom: 16px;
+        left: 2%;
+        right: 2%;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      .vitals,
+      .kit {
+        background: #1b202ef0;
+        padding: 11px 15px;
+        border-left: 4px solid var(--el);
+      }
+      .vitals {
+        min-width: 160px;
+      }
+      .vitals b {
+        font: italic 900 32px/1 Arial;
+      }
+      .hp-line {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+      }
+      .vitals small,
+      .kit small {
+        font: 700 11px monospace;
+        letter-spacing: 0.06em;
+        color: #d2d5dd;
+      }
+      .gauge {
+        height: 4px;
+        background: #4b5260;
+        margin: 4px 0 6px;
+      }
+      .gauge i {
+        display: block;
+        height: 100%;
+        background: #f5efe0;
+        width: 100%;
+      }
+      .energy {
+        color: var(--el);
+        font: bold 13px monospace;
+      }
+      .kit {
+        text-align: right;
+      }
+      .kit strong {
+        display: block;
+        font: italic 900 22px Arial;
+        margin: 2px 0;
+      }
+      .kit .keys {
+        font: 12px monospace;
+        color: #dce0e5;
+      }
+      .kit #ready {
+        color: var(--el);
+      }
+      .mid {
+        position: absolute;
+        left: 50%;
+        top: 61%;
+        transform: translate(-50%, -50%);
+        background: #181e2bdb;
+        padding: 6px 10px;
+        font: bold 13px monospace;
+      }
+      .hurt {
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 46px 6px #fd575f;
+        opacity: 0;
+      }
+      .leader {
+        position: absolute;
+        left: 2.3%;
+        top: 18px;
+        background: var(--ink);
+        padding: 8px 12px;
+        font: 700 13px monospace;
+      }
+      .leader span {
+        color: var(--el);
+      }
+      .mini-board {
+        position: absolute;
+        top: 21%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 270px;
+        background: #202633f5;
+        padding: 18px;
+      }
+      .nameplate {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        font: 700 10px monospace;
+        padding: 2px 5px;
+        background: #181c29;
+        color: white;
+        border-bottom: 2px solid var(--swatch);
+      }
+      .sound-note {
+        font: 12px monospace;
+        color: var(--muted);
+      }
+      @media (max-height: 700px) {
+        .entry {
+          margin-top: 50px;
+          margin-bottom: 15px;
+        }
+        .rules {
+          margin-bottom: 12px;
+        }
+        .config {
+          margin: 10px 0;
+        }
+        .top {
+          padding: 12px 3vw;
+        }
+        h1 {
+          font-size: clamp(40px, 5vw, 68px);
+        }
+      }
+      @media (max-width: 750px) {
+        .entry {
+          width: min(56%, 440px);
+          margin-left: 3vw;
+        }
+        .pick small {
+          display: none;
+        }
+        .config {
+          align-items: flex-start;
+        }
+        .kit .keys {
+          display: none;
+        }
+        .fighter-id {
+          right: 3%;
+        }
+        .leader {
+          top: 70px;
+        }
+        .top .route {
+          font-size: 10px;
+        }
+      }
+      @media (max-width: 480px) {
+        .entry {
+          width: 84%;
+          margin-top: 64px;
+        }
+        .fighter-id {
+          display: none;
+        }
+        #lobby {
+          background: #1a1e2cd1;
+        }
+        .vitals {
+          min-width: 90px;
+        }
+        .controls {
+          gap: 4px;
+        }
+        .sheet {
+          padding: 16px;
+        }
+        .kit strong {
+          font-size: 15px;
+        }
+      }
+      h1,
+      .word,
+      .pick b,
+      .vitals b,
+      .kit strong,
+      .sheet h2,
+      .fighter-id strong {
+        font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+        font-weight: 800;
+        font-style: italic;
+      }
+      h1 {
+        font-size: clamp(56px, 7vw, 110px);
+        letter-spacing: -0.028em;
+        line-height: 0.83;
+      }
+      .pick b {
+        font-size: 24px;
+      }
+      .kit #kitcool {
+        margin-top: 5px;
+        color: var(--el);
+      }
+      .foe-outline {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        width: var(--bracket-width);
+        height: var(--bracket-height);
+        background:
+          linear-gradient(currentColor, currentColor) left top / 5px 1px,
+          linear-gradient(currentColor, currentColor) right top / 5px 1px,
+          linear-gradient(currentColor, currentColor) left bottom / 5px 1px,
+          linear-gradient(currentColor, currentColor) right bottom / 5px 1px;
+        background-repeat: no-repeat;
+        filter: drop-shadow(0 1px 1px #151621);
+        opacity: 0.9;
+      }
+      .mini-board {
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(540px, 92vw);
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 18px;
+        border-top: 3px solid var(--lime);
+      }
+      .mini-board h3 {
+        font:
+          italic 800 24px 'Barlow Condensed',
+          Arial,
+          sans-serif;
+        margin: 0 0 8px;
+      }
+      .mini-board canvas {
+        position: static;
+        width: 100%;
+        height: auto;
+        max-height: 48vh;
+        object-fit: contain;
+      }
+      .mini-board small {
+        display: block;
+        font: 11px monospace;
+        margin-top: 8px;
+      }
+      .matchbar #zone {
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      #bearing {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 76px;
+        height: 76px;
+        transform: translate(-50%, -50%);
+        border: 4px solid transparent;
+        border-top-color: #ffae7d;
+        border-radius: 50%;
+        clip-path: polygon(31% 0, 69% 0, 50% 48%);
+        filter: drop-shadow(0 1px 1px #322);
+      }
+      .kit-brief {max-width:35em;margin:12px 0;font-size:14px;line-height:1.4}
+      .kit-brief strong,.kit-brief small {display:block}
+      .kit-brief strong {color:var(--el)}
+      .kit-brief small {margin-top:3px}
+
+      /* Screen-printed fight poster: offset ink and dry brush edges stay behind the readings. */
+      :root {--paint:#ff596e;--acid:#e7fa5d;--board:#151724}
+      .top .word {text-shadow:2px 2px 0 #9a354f;transform:rotate(-2deg)}
+      #lobby h1 {position:relative;isolation:isolate;transform:rotate(-3deg) skewX(-6deg);transform-origin:left center;
+        text-shadow:3px 4px 0 #24202d,6px 6px 0 #dc4968;font-size:clamp(62px,8.1vw,126px)}
+      #lobby h1 span {color:var(--acid);position:relative;width:max-content}
+      #lobby h1 span::after {content:"";display:block;width:108%;height:10px;background:var(--paint);
+        clip-path:polygon(0 40%,37% 9%,95% 0,81% 30%,100% 34%,60% 72%,9% 100%,23% 68%,0 88%)}
+      .entry .primary,.sheet .primary {background:var(--acid);color:#151724;box-shadow:4px 4px 0 #d34a68}
+      .pick[aria-pressed=true]{box-shadow:inset -7px 0 var(--swatch)}
+      .lower{align-items:flex-end;gap:clamp(5px,1vw,16px);bottom:clamp(7px,2vh,20px)}
+      .vitals,.kit,.charge-panel{background:var(--board);border:0;border-bottom:4px solid var(--el);position:relative;
+        box-shadow:3px 3px 0 #372636;padding:9px clamp(8px,1.25vw,19px)}
+      .vitals{min-width:0;width:clamp(126px,18vw,215px);border-color:var(--acid)}
+      .vitals::before,.charge-panel::before,.kit::before{content:"";position:absolute;left:0;top:-7px;width:85%;height:9px;
+        background:var(--el);clip-path:polygon(0 68%,48% 14%,42% 43%,97% 8%,81% 50%,100% 55%,66% 85%,0 100%)}
+      .vital-title,.ultimate-line,.energy{display:flex;align-items:center;justify-content:space-between;gap:6px}
+      .vital-title,.charge-panel small{font:700 11px/1.3 monospace;letter-spacing:.04em}
+      #hud-fighter{color:var(--el)}.vitals .hp-line b{font-size:clamp(37px,4.5vw,65px);line-height:.91;color:white}
+      .vitals .hp-line{margin:4px 0}.vitals .hp-line small{font-size:14px;color:#dce0df}
+      .vitals .gauge,.ult-track{height:9px;position:relative;background:#464958;overflow:hidden}
+      .gauge::after,.ult-track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(25% - 2px),#151724 calc(25% - 2px) 25%)}
+      .vitals .gauge i{background:var(--acid)}.vitals.low .gauge i,.vitals.low::before{background:#ff697e}
+      .vitals.low #condition{color:#ff92a0}.energy{font:700 12px monospace;color:#c9cddb}
+      .charge-panel{margin-right:auto;min-width:clamp(126px,15vw,181px);border-color:#fff4a1}
+      .charge-panel::before{background:#f9d457}.ultimate-line kbd{padding:2px 5px;border:1px solid #bbbfc6;color:#f4f5dd;font:bold 13px monospace}
+      .ultimate-line strong{font:italic 800 25px/.95 'Barlow Condensed',Arial,sans-serif;text-transform:uppercase}
+      #ult-state{font:bold 14px monospace;margin-left:auto}.ult-track{margin:7px 0}.ult-track i{display:block;height:100%;width:0;background:#f9d457}
+      .charge-panel.ready{background:#e8fa61;color:#161927}.charge-panel.ready kbd{color:inherit;border-color:currentColor}
+      .charge-panel.ready .ult-track i{background:#ff5572}.charge-panel.ready small{color:#242535}
+      #coil-state{display:block;color:#e1e2de}.charge-panel.coil #coil-state{color:#ffda64}.charge-panel.ready.coil #coil-state{color:#312a18}
+      .kit{max-width:46%;text-align:left}.kit .keys{font-size:clamp(10px,1vw,13px)}
+      @media(max-width:720px){.lower{left:7px;right:7px}.kit{padding:6px}.kit .keys#kitcool{display:block;font-size:10px}.charge-panel{min-width:107px}.vitals{width:116px}.kit strong{font-size:17px}}
+      @media(max-width:480px){.kit{max-width:33%}.vitals,.charge-panel{padding:5px 7px}.charge-panel{min-width:98px}.vital-title{font-size:9px}.vitals{width:101px}.ultimate-line strong{font-size:19px}.ultimate-line{gap:3px}#ult-state{font-size:12px}}
+      @media(max-height:560px){#lobby{align-items:flex-start}.entry{margin-top:64px}.lower{bottom:7px}}
+      .nameplate::after{content:"";display:block;height:3px;margin-top:2px;background:linear-gradient(to right,var(--swatch) 0 var(--life),#333748 var(--life))}
+      .ult-label{font:700 10px/1.2 monospace;letter-spacing:.09em;margin-bottom:3px}
+    </style>
+  </head>
+  <body>
+    <main aria-label="Transit Court 3D arena"></main>
+    <div id="lobby">
+      <div class="top">
+        <div class="word">ELECTRIC DUSK</div>
+        <div class="route">Transit Court</div>
+      </div>
+      <section class="entry">
+        <div class="kicker">Solo deathmatch</div>
+        <h1>Electric<span>Dusk</span></h1>
+        <div class="rules">First to 8 knockouts · 3 minutes · 3 rivals</div>
+        <div class="fighters" aria-label="Select your fighter"></div>
+        <div class="kit-brief" aria-live="polite"><strong id="kit-weight"></strong><div id="kit-tip"></div><small id="kit-matchup"></small></div>
+        <div class="config">
+          <label
+            >Bot difficulty
+            <select id="difficulty">
+              <option>Rookie</option>
+              <option selected>Street</option>
+              <option>Expert</option>
+            </select></label
+          >
+        </div>
+        <button class="primary" id="start" disabled>Loading fighters…</button>
+        <div class="under"><button class="link" id="guide">Controls &amp; settings</button></div>
+      </section>
+      <div class="fighter-id">
+        <span id="preview-style">Air</span><strong id="preview-move">Spiral Palm</strong>
+      </div>
+    </div>
+    <div id="hud" hidden>
+      <div class="hurt"></div>
+      <div class="leader">YOU <span id="myscore">0</span> / 8</div>
+      <div class="matchbar"><span id="zone">TRANSIT COURT</span><b id="timer">3:00</b></div>
+      <div class="feed"></div>
+      <div class="reticle"></div>
+      <div id="bearing" hidden aria-label="Incoming hit direction"></div>
+      <div class="mid" hidden></div>
+      <div class="lower">
+        <div class="vitals">
+          <div class="vital-title"><span id="hud-fighter">AIR</span><span id="condition">HEALTH</span></div>
+          <div class="hp-line"><b id="hp">100</b><small>/ <span id="hp-max">100</span> HP</small></div>
+          <div class="gauge"><i></i></div>
+          <div class="energy">ENERGY <span id="energy">100</span></div>
+        </div>
+        <div class="charge-panel">
+          <div class="ult-label">ULTIMATE</div><div class="ultimate-line"><kbd>R</kbd><strong>Surge</strong><output id="ult-state">0%</output></div>
+          <div class="ult-track" role="progressbar" aria-label="Ultimate charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          <small id="coil-state">COIL OFFLINE</small>
+        </div>
+        <div class="kit">
+          <small id="ready">SIGNATURE READY</small><strong id="kitname"></strong>
+          <div class="keys">LMB Strike · RMB <span id="tech-name">Technique</span> · F Combo</div>
+          <div class="keys" id="kitcool"></div>
+        </div>
+      </div>
+      <div class="mini-board" hidden>
+        <section>
+          <h3>District plan</h3>
+          <canvas
+            id="court-plan"
+            width="240"
+            height="300"
+            aria-label="District map with your position, lifts and supply sites"
+          ></canvas
+          ><small>▲ You　 » Lift　 + Health　 ◆ Energy　ϟ Overcharge</small>
+        </section>
+        <section>
+          <h3>Standings</h3>
+          <div id="tab-scores"></div>
+        </section>
+      </div>
+    </div>
+    <div id="panel" hidden>
+      <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <div class="kicker">Electric Dusk / Transit Court</div>
+        <h2 id="panel-title"></h2>
+        <div id="result"></div>
+        <div id="help">
+          <div class="controls">
+            <b>W A S D</b><span>Move and strafe</span><b>Mouse / arrows</b><span>Look around</span
+            ><b>Shift / Space / C</b
+            ><span>Sprint / jump / slide. Steer with WASD. Hold Space to chain hops.</span
+            ><b>Left / right mouse</b><span>Signature strike / elemental technique</span><b>J / K</b
+            ><span>Keyboard alternatives for strike / quick attack</span><b>F</b
+            ><span>Close combo · chain three hits</span><b>Q / E / V</b
+            ><span>Face the attack to guard / elemental mobility / directional dodge</span><b>R</b><span>Surge ultimate at 100% · powers your signature</span><b>Tab / Esc or P</b
+            ><span>District plan and standings / pause</span>
+          </div>
+          <p>At walls, sprint into an Air ride with E, or angle Water’s ice run into the corner to bank. Tap Space to jump off either. Earth can face its Q wall and press E to fold a ramp. Fire can tap Space at the wall during Flare Step to kick away, then spend a second E in midair.</p>
+          <p>Air disperses Water, Water quenches Fire, Fire rekindles against Earth, and Earth anchors against Air. A perfect frontal guard stops damage in every pairing. Elemental attacks deal 15% extra to their favored target when the target is open. Hold Space and steer across your momentum to gain speed through successive hops.</p>
+          <p>
+            The west and east lift plates launch you onto the galleries. The yellow bank leads from the
+            central vent to the bridge. Gold coils in the four outer districts add 25% ultimate and give 7 seconds of faster quick attacks. Damage and successful counters also earn ultimate. Hold Tab to see which coils are ready.
+          </p>
+        </div>
+        <div class="settings">
+          <label><input type="checkbox" id="motion" /> Reduced camera motion</label
+          ><label><input type="checkbox" id="low" /> Lower effects and rendering resolution</label
+          ><label>Fighter artwork <select id="water-style"><option value="roster">Cel shading · masked roster</option><option value="voxel">Original voxel</option><option value="cel">Water · cel shading</option><option value="ink">Water · graffiti ink</option></select></label
+          ><label><input type="checkbox" id="sound" /> Sound</label
+          ><label>Sensitivity <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
+        </div>
+        <div class="buttons">
+          <button class="primary" id="continue">Resume</button
+          ><button class="secondary" id="again">Rematch</button
+          ><button class="secondary" id="back">Fighter select</button>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
