@@ -1,7 +1,7 @@
 import { Vector3 as Vec } from 'three'
-import { bounds, structures, exchangeSteps, cargoSteps, signalSteps } from './district'
-export { bounds }
-export type Solid = { x: number; z: number; w: number; d: number; top: number; base: number }
+import { bounds as signalBounds, structures, exchangeSteps, cargoSteps, signalSteps, pads as signalPads } from './district'
+import type { MapDef, Solid, Supply } from './maps/types'
+export type { Solid } from './maps/types'
 const block = (x: number, z: number, w: number, d: number, top: number, base = 0): Solid => ({
   x,
   z,
@@ -15,7 +15,7 @@ const block = (x: number, z: number, w: number, d: number, top: number, base = 0
 export const ventBank = Array.from({ length: 10 }, (_, i) =>
   block(2.7, 0.23 - i * 0.35, 1.82, 0.36, (i + 1) * 0.161),
 )
-export const solids: Solid[] = [
+const signalSolids: Solid[] = [
   ...ventBank,
   ...exchangeSteps,
   ...cargoSteps,
@@ -41,7 +41,7 @@ export const solids: Solid[] = [
   block(0, -10, 48, 3.2, 6.875, 5.925),
   ...[-2, -1, 0, 1, 2].map((i) => block(i * 7.4 + 1, -10, 7.22, 2.24, 9.71, 6.875)),
 ]
-export const spawns = [
+const signalSpawns = [
   [-21.7, 10.8],
   [13, 20],
   [-5, -27.5],
@@ -56,7 +56,7 @@ export const spawns = [
   [7.7, 0.8],
 
 ]
-export const supplies = [
+const signalSupplies: Supply[] = [
   { x: -3, y: 0, z: 20.5, kind: 'health' },
   { x: 4.2, y: 0, z: -20.1, kind: 'health' },
   { x: -3.8, y: 0, z: 9, kind: 'energy' },
@@ -76,6 +76,72 @@ export const supplies = [
   { x: -14.4, y: 0, z: -27.5, kind: 'energy' },
   { x: 14.7, y: 0, z: 27.6, kind: 'health' },
 ]
+// Commit to the mouth of an approach until the fighter is on its steps. Aiming
+// at the top from below sends ground agents into the side of the same platform.
+function signalApproach(from: Vec, destination: Vec) {
+  const point = (x: number, z: number, y = 0) => new Vec(x, y, z)
+  const onSouth = Math.abs(destination.x + 0.5) <= 6.65 && Math.abs(destination.z - 16.7) < 1.7 && destination.y >= 3.5
+  if (onSouth && from.y < 3.6) {
+    const east = from.x > 3
+    if (east) return (from.y > 0.10 || from.x >= 14.65) && from.x <= 15.75 && from.x >= 5.7 && Math.abs(from.z - 16.7) < 0.98
+      ? point(5.9, 16.7, 3.72) : point(15.6, 16.7)
+    return Math.abs(from.x + 6.3) < 1.06 && from.z > 16.8 && (from.y > 0.1 || from.z >= 25.35)
+      ? point(-6.3, 16.7, 3.72) : point(-6.3, 25.9)
+  }
+  if (destination.x > 7 && Math.abs(destination.z + 6.75) < 1.8 && destination.y >= 2.9 && from.y < 2.9) {
+    if (from.z < -9 || (from.z < -8 && from.y > 0.2)) {
+      return Math.abs(from.x - 15.1) < 1.05 && from.z >= -16.75 && from.z < -7.9 && (from.y > 0.1 || from.z < -15.8)
+        ? point(15.1, -7.8, 3) : point(15.1, -16.6)
+    }
+    return point(15, 3.2)
+  }
+  if (destination.x < -8 && Math.abs(destination.z + 4.2) < 3.4 && destination.y > 4.4 && from.y < 4.45) return point(-14, 4)
+  if (destination.y > from.y + 1.1 && from.y < 2.75 && Math.abs(destination.x) < 8 && Math.abs(destination.z) < 12)
+    return from.x < 3.85 || from.z > 5.4 ? point(5.5, 5.7) : point(5.55, -6.5, 3)
+  return destination
+}
+
+export const signalWorks: MapDef = {
+  id: 'signal-works',
+  name: 'Signal Works',
+  blurb: 'A rail yard and power station at dusk',
+  favours: 'Every element',
+  bounds: { ...signalBounds },
+  solids: signalSolids,
+  sideSteps: [...exchangeSteps, ...cargoSteps, ...signalSteps],
+  spawns: signalSpawns,
+  supplies: signalSupplies,
+  pads: signalPads,
+  start: [-1.7, 0, 7.9, Math.PI],
+  lanes: [
+    [[-16, 0, 6], [-12, 0, -1]],
+    [[14, 0, 0], [9.8, 0, 9]],
+    [[1, 3, -6.75], [15, 3, -6.75]],
+  ],
+  approach: signalApproach,
+}
+
+// The map in play. These are live bindings: every module that imports them sees the current map.
+export let map: MapDef = signalWorks
+export let solids = map.solids
+export let spawns = map.spawns
+export let supplies = map.supplies
+export let pads = map.pads
+export let sideSteps = new Set<Solid>(map.sideSteps)
+export const bounds = { ...map.bounds }
+/** Switch maps between matches (never during one). */
+export function useMap(next: MapDef) {
+  if (next === map) return
+  map = next
+  solids = next.solids
+  spawns = next.spawns
+  supplies = next.supplies
+  pads = next.pads
+  sideSteps = new Set<Solid>(next.sideSteps)
+  bounds.x = next.bounds.x
+  bounds.z = next.bounds.z
+}
+
 export function contains(b: Solid, x: number, z: number, r = 0) {
   return Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r
 }

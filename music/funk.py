@@ -44,7 +44,7 @@ SONGS = {
               (1, 0, 15, 2), (1, 3, 17, 3), (1, 6, 19, 2), (1, 8, 22, 4), (1, 13, 19, 3)],
     ),
     'turbo_groove': dict(
-        title='Turbo Groove', tempo=150, root=46, swing=0.52, breaks=True,  # B♭
+        title='Turbo Groove', tempo=150, root=46, swing=0.52, breaks=True, melody=False,  # the owner wanted the break, bass and chords only  # B♭
         prog=[(1, 0, [3, 7, 10, 14]), (1, 5, [4, 7, 10, 14]), (1, 8, [4, 7, 11]), (1, 10, [4, 7, 10, 13])],  # B♭m9 E♭9 G♭ A♭7♭9
         bridge=[(2, 3, [3, 7, 10]), (2, 10, [4, 7, 10, 13])],
         bass=[(0, 0, 1, 120), (1, 0, 1, 70), (3, 12, 1, 112), (5, 10, 1, 96), (6, 0, 1, 106), (8, 12, 1, 114),
@@ -288,12 +288,13 @@ def write(key):
         if ident != 'drop':
             for st in S['stab']:
                 keys.chord(bar, beat(st), voicing, 0.25 * S['stab_len'], velocity=92 if full else 80)
-        if full and (in_sec % 2 == 0 or peak):
+        horny = S.get('melody', True)
+        if horny and full and (in_sec % 2 == 0 or peak):
             hv = sorted(p + 12 if p + 12 <= 86 else p for p in voicing[:3])
             horns.chord(bar, 1, hv, 0.5, velocity=112)
             horns.chord(bar, beat(6), hv, 0.25, velocity=100)
             horns.chord(bar, beat(10), hv, 0.5, velocity=106)
-        if ident == 'drop' and in_sec == 0:
+        if horny and ident == 'drop' and in_sec == 0:
             horns.chord(bar, 1, sorted(p + 12 if p + 12 <= 86 else p for p in voicing[:3]), 1, velocity=124)
 
         # ── lead hook (two bars, played four times per hook section) ──
@@ -307,7 +308,7 @@ def write(key):
                         p -= 12
                     if S['lead_patch']:
                         lead.note(bar, beat(st), p, ln / 4 * 0.9, velocity=110 if peak else 102)
-                    if peak:
+                    if peak and horny:
                         unison.note(bar, beat(st), p - 12 if p - 12 >= 48 else p, ln / 4 * 0.8, velocity=96)
 
         # ── riser into the second hook ──

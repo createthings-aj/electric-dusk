@@ -21,13 +21,4 @@ The element sound effects in `sfx/` are cut, layered and level-matched from thes
 | `air_dash.mp3` | [Sfx - Whoosh High 1 (9).wav](https://freesound.org/s/568303/) | Sheyvan |
 | `air_super.mp3` | [121 Wind sweep down phase yy68o9](https://freesound.org/s/762855/) | SamuSounds79 |
 
-Vocal chops in `music/turbo_groove.mp3` (laid on by `music/vox_chops.py`), all CC0:
-
-| Chop | Source recording | Author |
-|---|---|---|
-| "Woo!" | [VOXWoo01.wav](https://freesound.org/s/572603/) | melisandepope |
-| "Yeah!" and its stutters | [Yeah03.wav](https://freesound.org/s/572608/) | melisandepope |
-| "Woo!" (intro) | [vox_WOO](https://freesound.org/s/712756/) | e.noodle |
-| "Hey!" | [Trap_Hey](https://freesound.org/s/390533/) | SVProducties |
-
 All other sounds and the music in the three songs are original to Rift Riot.

@@ -1,12 +1,10 @@
 import { nearbyFace, faceAt, tipWall, foldRamp, type Rail, type Ramp } from './surfaces'
 import { Vector3 as Vec, Euler, Quaternion } from 'three'
-import { bounds, solids, contains, coverFraction, segmentBox, spawns, supplies, type Solid } from './level'
+import { bounds, solids, contains, coverFraction, segmentBox, spawns, supplies, pads, sideSteps, map, type Solid } from './level'
 import { rules as R, styles as S, difficulties, kits } from './tuning'
-import { pads, exchangeSteps, cargoSteps, signalSteps } from './district'
 import { groundWaypoint, approach } from './navigation'
 import { beginTechnique, stepTechniques, type Technique } from './techniques'
 import waterFrames from './water-hit.json'
-const sideSteps = new Set<Solid>([...exchangeSteps, ...cargoSteps, ...signalSteps])
 const v = (x = 0, y = 0, z = 0) => new Vec(x, y, z)
 // Seconds a Water bot holds still, facing its target, before Tidal Sweep or Surge (Rookie, Street, Expert).
 const waterStrikeSet = [0.55, 0.45, 0.35]
@@ -192,24 +190,11 @@ export class Match {
     this.remaining = seconds
     this.limit = limit
     this.seed = seed
-    const lanes = [
-      [
-        [-16, 0, 6],
-        [-12, 0, -1],
-      ],
-      [
-        [14, 0, 0],
-        [9.8, 0, 9],
-      ],
-      [
-        [1, 3, -6.75],
-        [15, 3, -6.75],
-      ],
-    ].map((lane) => lane[Math.floor(this.rand() * lane.length)])
+    const lanes = map.lanes.map((lane) => lane[Math.floor(this.rand() * lane.length)])
     this.fighters.forEach((a, i) => {
       if (i === player) {
-        a.p.set(-1.7, 0, 7.9)
-        a.yaw = Math.PI
+        a.p.set(map.start[0], map.start[1], map.start[2])
+        a.yaw = map.start[3]
       } else {
         const slot = lanes.splice(Math.floor(this.rand() * lanes.length), 1)[0]
         a.p.set(slot[0], slot[1], slot[2])
