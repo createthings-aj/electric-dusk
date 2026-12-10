@@ -90,10 +90,11 @@ def write(key):
     kit = song.part('kit', 'drums', 'rusty 0:0', drums=True, performance={'swing': sw},
                     mix={'level_dbfs': -13 if brk else -15, 'reverb_db': -32 if brk else -22, 'space': 'room',
                          'saturate': {'drive': 0.35, 'curve': 'tanh'} if brk else 0.25,
-                         **({'noise_gate': {'threshold_db': -38, 'range_db': -30, 'attack_ms': 1, 'release_ms': 70}} if brk else {})})
+                         **({'noise_gate': {'threshold_db': -28, 'range_db': -60, 'attack_ms': 0.5, 'release_ms': 35}} if brk else {})})
     clap = song.part('clap', 'drums', engine='drum_synth', drums=True, kit={'style': '909', 'tune': 1, 'gated_ms': 160, 'gated_db': -8},
                      mix={'level_dbfs': -19 if brk else -22, 'highpass': 40 if brk else 200, 'reverb_db': -28 if brk else -18, 'space': 'plate',
-                          'saturate': 0.2 if brk else 0})
+                          'saturate': 0.2 if brk else 0,
+                          **({'noise_gate': {'threshold_db': -30, 'range_db': -60, 'attack_ms': 0.5, 'release_ms': 40}} if brk else {})})
     bass = song.part('bass', 'bass', 'bass_pick 0:0', keys=(26, 46), performance={'swing': sw},
                      mix={'level_dbfs': -19, 'highpass': 30, 'reverb_db': None, 'saturate': 0.35, 'duck': duck})
     slap = song.part('slap', 'bass', engine='surge', surge={'preset': 'fm_slap'}, keys=(36, 72), performance={'swing': sw},
