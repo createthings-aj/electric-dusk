@@ -4,7 +4,34 @@ The game was renamed from Electric Dusk to **Rift Riot** on December 9, 2026. Th
 
 [Play the game](https://createthings-aj.github.io/electric-dusk/) · [Source](https://github.com/createthings-aj/electric-dusk) · [Build and deploy history](https://github.com/createthings-aj/electric-dusk/actions/workflows/pages.yml)
 
-## Current checkpoint · December 10, 2026, 1:00 PM (Pacific time) · audit Milestone 1 live
+## Current checkpoint · December 10, 2026, 12:40 PM (Pacific time) · audit Milestone 2, part 1 live
+
+Live at riftriot.online (Worker version b6157202), commit d0e88cf. Done: plan items 2.1, 2.3 and 2.7, plus part of 2.8.
+
+- **Spring bones** (`src/springBones.ts`):
+  - Moving pieces: Air's scarf, Water's hair chain (Hair, Puff1, Puff2), and Fire's hair and sash.
+  - They run on damped springs (Hz, damping, a trail angle at 8 m/s, and a soft limit), each about its own attachment point.
+  - Ribbons (`tip: true`) aim by their far tip and hinge only about the body's left-right axis. The scarf curls to both sides of the body, so letting it twist threw one end through the face.
+  - Rest pose is the equilibrium, and the springs write only to those secondary bones, after everything else.
+- **Follow-through** (`followThrough` in `artists.ts`):
+  - The chest leans into acceleration and back when braking. Negative X tips this rig's chest forward.
+  - The body rolls into turns. Lean and roll are each capped at about 8° and scaled by `recover`, so they vanish during signature clips.
+  - Rivals squash up to 6% on landing.
+  - Not done: the head trailing turns.
+- **Menu and HUD motion** (Sonnet, reviewed by Opus):
+  - Fades between screens, a KO!/"Knocked out" banner, a damage arc toward the attacker, sliding feed entries and staggered results.
+  - Calmer camera and reduced motion turn these down.
+  - A knockout by the map now shows "Knocked out" rather than "KO!".
+  - Map select hides instantly, because `online.ts` owns it.
+- **Garbage (2.8, partial):** Water's 65 baked wave frames are decoded while the menu is idle (`wavePrep`) instead of on the first Tidal Sweep. Profiling showed the remaining garbage (about 17–33 MB/s) comes mostly from the sim's `move`. That is left alone under the movement rule unless the golden replay proves a rewrite identical.
+- **Validated:**
+  - 74 checks pass, and the golden replay is unchanged.
+  - `poses.cjs` shows no signature change in Chromium or WebKit. Sprint and jump move 4–6 cm from the intended lean and squash.
+  - Real match: 60 fps; worst frame 67 ms (Chromium) and 73 ms (WebKit). No errors.
+  - The KO! banner path was checked by reading the code, not triggered in play.
+- **Next, needing the owner's eye:** 2.2 (new ribbon and cord bones, a rig change), 2.5 (toon shading v2, colour shifts on approved heads) and 2.6 (clipping pass in garments). Then 2.4 (more VFX emitters) and Milestone 3 (netcode).
+
+## Earlier checkpoint · December 10, 2026, 1:00 PM (Pacific time) · audit Milestone 1 live
 
 The owner approved `docs/audit/AUDIT-PLAN.md`. Phones get a "Grab a keyboard!" screen instead of touch controls. Live at riftriot.online (Worker version 7ac2cb6b), commits b272d2e and 7997cdb.
 
