@@ -275,4 +275,5 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Proof the default is untouched: combat sheets with the flag off are pixel-identical to the previous commit in Chromium and WebKit; sim files unchanged; npm test 76; poses unchanged. Real matches with the flag on: no console errors in either browser.
 - Evidence: docs/audit/evidence/m3-hitstop/ (side-by-side video of all four signatures, Earth strip).
 - Owner decision pending: keep (turn on for everyone), tune (hold length, shake, include basic attacks), or drop.
+- 2026-12-10 owner: "Turn it on". Hit-stop is now on for everyone; `?hitstop=0` turns it off. The victim shake is skipped with the reduced-motion setting (the hold stays). The audit harness keeps it off so existing baselines stay comparable; tools/audit/hitstop.cjs shows it on.
 

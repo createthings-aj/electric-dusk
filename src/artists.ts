@@ -476,7 +476,7 @@ export class ArenaView {
   /** Fractional particles carried between frames: slide dust and ride streaks per fighter. */
   private emitAcc = [0, 0, 0, 0, 0, 0, 0, 0]
   private koAt: number[] = []
-  /** Hit-stop trial (off unless ?hitstop=1): heavy hits hold attacker and victim in their pose for 50-80 ms, the
+  /** Hit-stop (on in the game, off in the audit harness so baselines stay comparable; ?hitstop=0 turns it off): heavy hits hold attacker and victim in their pose for 50-80 ms, the
    * victim shakes, then the pose blends back to live over 70 ms. Display only: the sim, positions and effects run on. */
   hitStop = false
   private holdAt = [-9, -9, -9, -9]
@@ -518,7 +518,7 @@ export class ArenaView {
       r.hips.position.lerp(r.heldHips, w)
     }
     const s = gameTime - this.shakeAt[i]
-    if (!own && s >= 0 && s < 0.12) {
+    if (!own && !this.reduced && s >= 0 && s < 0.12) {
       const amp = 0.035 * (1 - s / 0.12)
       r.root.position.x += amp * Math.sin(s * 310)
       r.root.position.z += amp * Math.cos(s * 270)
