@@ -2,6 +2,13 @@ const fs = require('node:fs'),
   path = require('node:path'),
   esbuild = require('esbuild')
 const root = __dirname
+// The build's version: the git commit, with "+" when built from uncommitted changes. Shown in the lobby and sent
+// with beta reports (src/telemetry.ts).
+let version = 'local'
+try {
+  const git = (args) => require('node:child_process').execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  version = git(['rev-parse', '--short', 'HEAD']) + (git(['status', '--porcelain', '--', 'src', 'build.cjs']) ? '+' : '')
+} catch {}
 // The logo is inlined so it shows before any script loads. Drop the XML prolog and editor metadata.
 const logo = fs
   .readFileSync(path.join(root, 'src/brand/rift-riot-logo.svg'), 'utf8')
@@ -23,6 +30,7 @@ const options = {
   target: 'es2022',
   legalComments: 'eof',
   write: false,
+  define: { __RIFT_VERSION__: JSON.stringify(version) },
 }
 
 // Play.html: one self-contained file with every asset embedded, for offline play.
@@ -54,4 +62,5 @@ if (process.argv[2]) {
   const tag = '<script type="module" src="./' + entry + '"></script>\n'
   fs.writeFileSync(path.join(directory, 'index.html'), page.replace('</body>', () => tag + '</body>'))
   fs.writeFileSync(path.join(directory, 'notices.txt'), notices)
+  fs.copyFileSync(path.join(root, 'src/privacy.html'), path.join(directory, 'privacy.html'))
 }

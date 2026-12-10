@@ -44,6 +44,8 @@ export type ClientMsg =
   | { t: 'again' }
   /** Inputs for the next sim ticks, oldest first. */
   | { t: 'in'; i: NetInput[] }
+  /** Round-trip probe: c is the client's clock (ms), echoed back in a pong. */
+  | { t: 'ping'; c: number }
 
 export type ServerMsg =
   | { t: 'state'; state: RoomState; you: string }
@@ -54,6 +56,7 @@ export type ServerMsg =
    * match (encodeMatch), or d, a delta against the previous snapshot on this connection (src/net/delta.ts). */
   | { t: 'snap'; k: number; a: number; s?: Record<string, unknown>; d?: unknown; e: NetEvent[] }
   | { t: 'end' }
+  | { t: 'pong'; c: number }
 
 // Room codes avoid letters and digits that are easy to mix up (I/1, O/0).
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -70,7 +73,25 @@ export function isMap(s: unknown): s is MapId {
 }
 export function cleanName(s: unknown) {
   const name = String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16)
-  return name || 'Rioter'
+  return name && !offensive(name) ? name : 'Rioter'
+}
+
+// Names are shown to strangers, so slurs and the strongest profanity are refused (the player becomes "Rioter").
+// Matching runs on a folded form: lower case, accents dropped, look-alike digits and symbols read as letters,
+// letters allowed to repeat, so "F_u_u_c_k" and "5h1t" are caught.
+// ANYWHERE words are refused inside any name. WORD words hide inside ordinary words (Scunthorpe, Cocktail, Dickens,
+// Raccoon), so they are refused only as a whole word of the name, digits after them allowed ("Dick99").
+const ANYWHERE = ['fuck', 'fuk', 'shit', 'bitch', 'whore', 'rapist', 'nazi', 'hitler', 'porn', 'nigger', 'nigga', 'faggot', 'fagot', 'retard', 'tranny', 'kike', 'wetback']
+const WORD = ['cunt', 'cock', 'dick', 'pussy', 'slut', 'rape', 'kkk', 'spic', 'chink', 'coon', 'fag', 'cum', 'tit', 'tits']
+const FOLDS: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '9': 'g', '@': 'a', '$': 's', '!': 'i' }
+const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/./g, (c) => FOLDS[c] ?? c).replace(/[^a-z]/g, '')
+// Each letter may repeat ("fuuuck"), but a doubled letter in the word must stay doubled, so the country Niger passes.
+const stretch = (w: string) => w.split('').map((c) => c + '+').join('')
+const ANYWHERE_RE = new RegExp(ANYWHERE.map(stretch).join('|'))
+const WORD_RE = new RegExp('^(?:' + WORD.map(stretch).join('|') + ')$')
+export function offensive(name: string) {
+  if (ANYWHERE_RE.test(fold(name))) return true
+  return name.split(/[\s_.-]+/).some((w) => WORD_RE.test(fold(w.replace(/\d+$/, ''))))
 }
 
 /** The map with the most votes; ties are broken at random, and with no votes any map can come up. */

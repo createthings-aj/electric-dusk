@@ -5,8 +5,10 @@ import { Match, empty } from './sim'
 import { createCourtMap } from './courtMap'
 import { useMap, signalWorks, map as activeMap } from './level'
 import { mapById } from './maps'
-import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnline, backToRoom, playerId } from './online'
+import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnline, backToRoom, playerId, ping } from './online'
 import { AdaptiveQuality } from './adaptiveQuality'
+import { VERSION, report, watchErrors, matchStarted, matchFrame, matchEnded } from './telemetry'
+import { setupFeedback, openFeedback, closeFeedback, feedbackOpen } from './feedback'
 import { applyMatch, packInput, unpackInput } from './net/snapshot'
 import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
 import anchorData from './net/anchors.json'
@@ -330,6 +332,7 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
   }
   net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0, corrections: [] }
   beginPlay()
+  matchStarted('online', msg.map, mine.fighter)
 }
 function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
   if (!net) return
@@ -401,6 +404,7 @@ function enter(practice?: unknown) {
     crypto.getRandomValues(new Uint32Array(1))[0],
   )
   beginPlay()
+  matchStarted(practice === true ? 'tutorial' : 'practice', (practice === true ? signalWorks : mapById(settings.map)).id, selection)
 }
 function showMap(def: Parameters<typeof useMap>[0]) {
   useMap(def)
@@ -494,6 +498,7 @@ function advanceTutorial(c: ReturnType<typeof empty>) {
     $('#cheer').hidden = true
     if (++tutorial.step === 6) {
       showPanel('tutorialDone')
+      matchEnded('finished')
       return
     }
     tutorial.completedAt = -1
@@ -576,6 +581,7 @@ function resume() {
   lock()
 }
 function toLobby() {
+  matchEnded('left', { quality: quality.level })
   state = 'lobby'
   tutorial = null
   stopPointer()
@@ -683,6 +689,11 @@ window.addEventListener('contextmenu', (e) => {
   if (state === 'live') e.preventDefault()
 })
 window.addEventListener('keydown', (e) => {
+  // The feedback form takes the keyboard while it is open: Esc closes it, everything else is typing.
+  if (feedbackOpen()) {
+    if (e.code === 'Escape') { e.preventDefault(); closeFeedback() }
+    return
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (e.repeat) return
     if (state === 'live') {
@@ -874,6 +885,15 @@ function paintHUD() {
     s = styles[selection],
     left = Math.ceil(match.remaining)
   $('#timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+  // Ping, online only. Green under 80 ms, amber under 150, red above.
+  const rtt = net ? ping() : null
+  const pw = $('#ping-wrap')
+  if (pw.hidden !== (rtt === null)) pw.hidden = rtt === null
+  if (rtt !== null) {
+    const text = String(Math.round(rtt)), tone = 'ping ' + (rtt < 80 ? 'good' : rtt < 150 ? 'ok' : 'bad')
+    if ($('#ping').textContent !== text) $('#ping').textContent = text
+    if (pw.className !== tone) pw.className = tone
+  }
   $('#myscore').textContent = String(a.score)
   hpText.textContent = String(Math.max(0, Math.ceil(a.hp)))
   vitals.classList.toggle('low', a.hp > 0 && a.hp / a.maxHealth <= 0.3)
@@ -922,6 +942,17 @@ function paintHUD() {
     drawMap(a, match.pickups)
   }
 }
+// Beta telemetry (src/telemetry.ts): one visit per load, errors, match records.
+watchErrors()
+report('visit', { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency || 0 })
+addEventListener('pagehide', () => matchEnded('left', { quality: quality.level }))
+$('#version').textContent = 'Beta · ' + VERSION
+setupFeedback(() => ({
+  where: state, mode: net ? 'online' : tutorial ? 'tutorial' : state === 'lobby' ? 'lobby' : 'practice',
+  map: loaded && match ? activeMap.id : '', fighter: selection, quality: quality.level, ping: ping() ?? -1,
+}))
+$('#feedback-open').onclick = openFeedback
+$('#feedback-pause').onclick = openFeedback
 // Adaptive resolution while playing (src/adaptiveQuality.ts).
 const quality = new AdaptiveQuality()
 // Hit-stop on heavy hits (owner approved Dec 10); ?hitstop=0 turns it off for comparison.
@@ -942,6 +973,7 @@ function frame(now: number) {
     if (me.hp < lastHp) lastHurt = now
     lastHp = me.hp
     quality.frame(raw, me.hp > 0 && !me.cast && now - lastHurt > 2000)
+    matchFrame(raw)
   }
   wasLive = state === 'live' && loaded
   if (slowTest.gpu || slowTest.cpu) {
@@ -986,6 +1018,8 @@ function frame(now: number) {
     if (match.ended && (!net || net.over) && state !== 'result') {
       paintHUD()
       showPanel('result')
+      const top = Math.max(...match.fighters.map((f) => f.score))
+      matchEnded('finished', { kos: match.me.score, won: match.me.score === top, quality: quality.level })
     }
     if (net && !net.over && match.ended) match.ended = false
   }

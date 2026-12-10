@@ -19,21 +19,29 @@ import type { MapDef } from '../../src/maps/types'
 import { encodeMatch, unpackInput } from '../../src/net/snapshot'
 import { diff, roundDerived } from '../../src/net/delta'
 import anchorData from '../../src/net/anchors.json'
+import { handleFeedback, handleLog, record } from './beta'
 
 export interface Env {
   ASSETS: Fetcher
   ROOMS: DurableObjectNamespace<Room>
   MATCHMAKER: DurableObjectNamespace<Matchmaker>
+  /** Beta telemetry (server/src/beta.ts). */
+  DB?: D1Database
+  /** Set at deploy: the git commit. */
+  VERSION?: string
 }
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }
+const withCors = (r: Response) => { const h = new Headers(r.headers); for (const [k, v] of Object.entries(cors)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }) }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...cors } })
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
-    if (url.pathname === '/api/health') return json({ ok: true })
+    if (url.pathname === '/api/health') return json({ ok: true, version: env.VERSION ?? 'dev' })
+    if (url.pathname === '/api/log' && request.method === 'POST') return withCors(await handleLog(request, env))
+    if (url.pathname === '/api/feedback' && request.method === 'POST') return withCors(await handleFeedback(request, env))
     if (url.pathname === '/api/quick' && request.method === 'POST')
       return json(await env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')).find())
     if (url.pathname === '/api/create' && request.method === 'POST') return json({ code: makeCode() })
@@ -75,10 +83,36 @@ type Game = {
   last: number
   acc: number
   timer: ReturnType<typeof setInterval>
+  /** When the fight began (ms), for the match record. */
+  began: number
 }
 const anchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 const STEP_MS = rules.step * 1000
 const QUIET_MS = 3000
+// Abuse limits. Browsers send about 30 input messages and one ping every 2 s; lobby actions are rare clicks.
+const MAX_MESSAGE = 8192
+/** Per connection: [refill per second, burst]. Over the limit a message is dropped; a connection that keeps
+ * flooding (200 drops) is closed. Kept in memory only: a room that sleeps forgets, which is fine. */
+const LIMITS = { any: [60, 120], lobby: [4, 12] } as const
+type Bucket = { any: number; lobby: number; at: number; drops: number }
+const buckets = new WeakMap<WebSocket, Bucket>()
+function allow(ws: WebSocket, kind: 'any' | 'lobby') {
+  const now = Date.now()
+  let b = buckets.get(ws)
+  if (!b) buckets.set(ws, (b = { any: LIMITS.any[1], lobby: LIMITS.lobby[1], at: now, drops: 0 }))
+  const dt = (now - b.at) / 1000
+  b.at = now
+  b.any = Math.min(LIMITS.any[1], b.any + dt * LIMITS.any[0])
+  b.lobby = Math.min(LIMITS.lobby[1], b.lobby + dt * LIMITS.lobby[0])
+  if (b.any < 1 || (kind === 'lobby' && b.lobby < 1)) {
+    if (++b.drops >= 200) ws.close(4008, 'too many messages')
+    return false
+  }
+  b.any--
+  if (kind === 'lobby') b.lobby--
+  return true
+}
+const isInput = (n: unknown): n is NetInput => Array.isArray(n) && n.length === 6 && n.every((v) => typeof v === 'number' && Number.isFinite(v))
 
 export class Room extends DurableObject<Env> {
   private meta?: Meta
@@ -175,11 +209,12 @@ export class Room extends DurableObject<Env> {
       match.humans.add(s.fighter)
       match.inputs[s.fighter] = empty()
     }
-    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0,
+    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0, began: Date.now(),
       timer: setInterval(() => this.step(), 8) }
     m.phase = 'playing'
     m.startsAt = null
     await this.saveMeta()
+    this.ctx.waitUntil(record(this.env, 'online-start', { map: m.map!, humans: slots.length, quick: m.quick }))
     const start = JSON.stringify({ t: 'start', map: m.map!, seed: m.seed!, slots } satisfies ServerMsg)
     for (const p of players) p.ws.send(start)
     this.broadcast()
@@ -252,6 +287,7 @@ export class Room extends DurableObject<Env> {
     clearInterval(g.timer)
     this.game = undefined
     const m = this.meta!
+    this.ctx.waitUntil(record(this.env, 'online-end', { map: m.map ?? '', seconds: (Date.now() - g.began) / 1000, finished: g.match.ended, humans: g.match.humans.size, quick: m.quick }))
     m.phase = 'gathering'
     m.map = m.seed = m.startsAt = null
     await this.saveMeta()
@@ -295,19 +331,23 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if ((typeof raw === 'string' ? raw.length : raw.byteLength) > MAX_MESSAGE) return ws.close(1009, 'message too big')
+    if (!allow(ws, 'any')) return
     let msg: ClientMsg
     try {
       msg = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw))
     } catch {
       return send(ws, { t: 'error', reason: 'bad-message' })
     }
+    // Ping: answered at once, before anything else, so it measures the network and nothing more.
+    if (msg.t === 'ping') return send(ws, { t: 'pong', c: Number.isFinite(msg.c) ? msg.c : 0 })
     const mine = ws.deserializeAttachment() as Attachment
     // Inputs are the hot path: queue them and return without touching storage.
     if (msg.t === 'in') {
       if (!mine || !this.game || !Array.isArray(msg.i)) return
       let q = this.game.queues.get(mine.id)
       if (!q) this.game.queues.set(mine.id, (q = []))
-      for (const n of msg.i.slice(0, 20)) if (Array.isArray(n) && n.length === 6) q.push(n)
+      for (const n of msg.i.slice(0, 20)) if (isInput(n)) q.push(n)
       this.game.heard.set(mine.id, Date.now())
       const slot = this.game.slots.find((s) => s.id === mine.id)
       if (slot && !this.game.match.humans.has(slot.fighter)) {
@@ -316,6 +356,8 @@ export class Room extends DurableObject<Env> {
       }
       return
     }
+    // Lobby actions write storage and reach everyone in the room: a tighter allowance.
+    if (!allow(ws, 'lobby')) return
     await this.loadMeta()
     const m = this.meta!
     if (msg.t === 'hello') {

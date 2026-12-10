@@ -18,6 +18,8 @@
       { "name": "MATCHMAKER", "class_name": "Matchmaker" }
     ]
   },
+  // Beta telemetry: errors, match counts and player feedback (no IP addresses, no names). Read with npm run report.
+  "d1_databases": [{ "binding": "DB", "database_name": "riftriot-beta", "database_id": "107531e6-c026-4e6f-b7f3-1aae60bd9607", "migrations_dir": "migrations" }],
   // SQLite-backed Durable Objects run on the Workers Free plan.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Matchmaker"] }]
 }

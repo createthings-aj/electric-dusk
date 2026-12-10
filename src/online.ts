@@ -70,6 +70,14 @@ let you = ''
 let wanted: { code: string; quick: boolean } | undefined
 let retries = 0
 let ticker = 0
+// Ping: a probe every 2 s while connected; the shown value is the median of the last five round trips.
+let pinger = 0
+const trips: number[] = []
+/** Round-trip time to the room in ms, or null when not connected or not measured yet. */
+export function ping() {
+  if (!socket || socket.readyState !== WebSocket.OPEN || !trips.length) return null
+  return [...trips].sort((a, b) => a - b)[trips.length >> 1]
+}
 
 export const playerId = (() => {
   let id = localStorage.getItem('rift-riot-player')
@@ -141,6 +149,11 @@ function connect(code: string, quick: boolean) {
   socket = ws
   ws.onopen = () => {
     retries = 0
+    trips.length = 0
+    clearInterval(pinger)
+    const probe = () => send({ t: 'ping', c: performance.now() })
+    probe()
+    pinger = window.setInterval(() => { if (socket === ws) probe(); else clearInterval(pinger) }, 2000)
     send({ t: 'hello', id: playerId, name: playerName(), fighter: hooks.fighter(), delta: true })
   }
   // The last whole snapshot on this connection; deltas patch it.
@@ -159,6 +172,11 @@ function connect(code: string, quick: boolean) {
       return hooks.start(msg)
     }
     if (msg.t === 'end') return hooks.end()
+    if (msg.t === 'pong') {
+      trips.push(performance.now() - msg.c)
+      if (trips.length > 5) trips.shift()
+      return
+    }
     if (msg.t === 'error') {
       if (msg.reason === 'full') {
         wanted = undefined

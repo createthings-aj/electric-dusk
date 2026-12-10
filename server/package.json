@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "npm --prefix .. run build -- dist && wrangler deploy"
+    "deploy": "npm --prefix .. run build -- dist && wrangler d1 migrations apply riftriot-beta --remote && wrangler deploy --var VERSION:$(git rev-parse --short HEAD)",
+    "report": "node report.cjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0",

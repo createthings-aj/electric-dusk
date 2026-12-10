@@ -148,6 +148,13 @@
       .field { display: grid; gap: 8px; font: italic 800 17px var(--heading); text-transform: uppercase; }
       .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 600 18px var(--body, inherit); }
       .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+      .beta-bar { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #b9bccb; }
+      .beta-bar a, .linkish { color: #d8dbea; background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+      #feedback { z-index: 50; }
+      .feedback-inner { width: min(560px, 100%); }
+      #feedback textarea { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 500 16px/1.4 var(--body, inherit); resize: vertical; text-transform: none; }
+      .feedback-small { margin: 0; font-size: 13px; color: #b9bccb; }
+      .feedback-small a { color: #d8dbea; }
       .join-form input { text-transform: uppercase; letter-spacing: .15em; }
       .online-note { min-height: 1.3em; margin: 0; color: #ffd0c4; }
       #online-room { display: grid; gap: 24px; }
@@ -219,6 +226,12 @@
       .matchbar .score { background: var(--acid); color: var(--ink); border-radius: 10px; }
       .matchbar .score small { font-size: 18px; opacity: .65; }
       .matchbar svg { width: 22px; height: 22px; }
+      .matchbar .ping { font-size: 18px; padding: 4px 10px 4px 6px; }
+      .matchbar .ping small { font-size: 13px; opacity: .65; }
+      .matchbar .ping svg { width: 18px; height: 18px; }
+      .matchbar .ping.good { color: #7ef0b0; }
+      .matchbar .ping.ok { color: #ffd166; }
+      .matchbar .ping.bad { color: #ff6b6b; }
       .feed { position: absolute; right: 18px; top: 18px; display: grid; gap: 6px; justify-items: end; }
       .feed div { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 9px; background: #151724e0; font: italic 800 19px var(--heading); text-transform: uppercase; }
       .feed svg { width: 18px; height: 18px; color: var(--paint); }
@@ -477,6 +490,20 @@
       <div class="fighter-id">
         <span>Super move</span><strong id="preview-move">Spiral Palm</strong>
       </div>
+      <footer class="beta-bar"><span id="version">Beta</span><button class="linkish" id="feedback-open">Send feedback</button><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
+    </div>
+    <div id="feedback" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+      <div class="overlay-inner feedback-inner">
+        <header><button class="back" id="feedback-back">‹ Back</button><h2 id="feedback-title">Send feedback</h2></header>
+        <form id="feedback-form" class="online-join">
+          <label class="field">What happened, or what would make it better?
+            <textarea id="feedback-text" maxlength="1000" rows="6" required placeholder="A bug, a lag spike, a move that felt off, an idea…"></textarea>
+          </label>
+          <p class="feedback-small">Sent with the game version, your browser type and where you were in the game (arena, fighter, frame rate). Please don't include personal details. <a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+          <button class="primary" id="feedback-send">Send</button>
+          <p class="online-note" id="feedback-note" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
     <div id="mapselect" class="overlay" hidden role="dialog" aria-labelledby="maps-title">
       <div class="overlay-inner">
@@ -525,6 +552,7 @@
       <div class="matchbar">
         <span class="score" title="Your knockouts"><svg class="solid" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7.3L12 17.6l-6.3 3.9 1.7-7.3L2 9.6 9 9z"/></svg><span id="myscore">0</span><small>/ 8</small></span>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><b id="timer">3:00</b></span>
+        <span id="ping-wrap" class="ping" title="Round trip to the server" hidden><svg viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-7M14 20v-11M19 20V5"/></svg><b id="ping">--</b><small>ms</small></span>
       </div>
       <div class="feed"></div>
       <div id="dmg-arc" aria-hidden="true"></div>
@@ -564,6 +592,7 @@
           <button class="primary" id="again">Play again</button>
           <button class="secondary" id="restart" hidden>Restart</button>
           <button class="secondary" id="back">Main menu</button>
+          <button class="secondary" id="feedback-pause">Send feedback</button>
         </div>
         <div id="help">
           <div class="controls" id="controls-main"></div>
