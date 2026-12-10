@@ -704,8 +704,10 @@ export class Match {
         }
       }
     }
-    const surge = c.ultimate && a.ultimate >= 100
-    if (!a.cast && (surge || (c.signature && a.signatureCD <= 0 && a.energy >= S[a.id].energy))) {
+    // Fault Stomp strikes through the ground, so Earth needs footing for it, as for Shale Ridge.
+    const footing = a.id !== 2 || a.ground
+    const surge = footing && c.ultimate && a.ultimate >= 100
+    if (!a.cast && footing && (surge || (c.signature && a.signatureCD <= 0 && a.energy >= S[a.id].energy))) {
       if (surge) {
         a.ultimate = 0
         this.emit('ultimate', a.id, undefined, S[a.id].move)

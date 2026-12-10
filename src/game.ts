@@ -299,7 +299,7 @@ function paintTutorial() {
     ['Run and jump', ['Shift', '+', 'Space'], 'Hold Shift to run, then jump!'],
     ['Power move · ' + s.mobility, ['E'], powerHints[selection]],
     ['Attack · ' + s.basic, ['LMB'], selection === 2 ? 'Land on the ground, then click to attack.' : 'Click to attack. Hold to keep attacking!'],
-    ['Super · ' + s.move, ['RMB'], 'Right-click for your super move. It uses energy.'],
+    ['Super · ' + s.move, ['RMB'], selection === 2 ? 'Stand on the ground, then right-click to stomp. It uses energy.' : 'Right-click for your super move. It uses energy.'],
     ['Shield · ' + s.guard, ['Q'], shieldHints[selection]],
   ]
   const [title, keys, text] = lessons[step]
@@ -610,7 +610,8 @@ function paintHUD() {
   // Ability slots: dim when unavailable, sweep while cooling down.
   setSlot('quick', a.shotCD, alive && selection === 2 && !a.ground, 'Land')
   slots.quick.el.classList.toggle('boost', a.charge > 0)
-  setSlot('super', a.signatureCD, alive && a.signatureCD <= 0.05 && a.energy < s.energy, 'Energy')
+  const superGrounded = selection !== 2 || a.ground
+  setSlot('super', a.signatureCD, alive && a.signatureCD <= 0.05 && (!superGrounded || a.energy < s.energy), superGrounded ? 'Energy' : 'Land')
   slots.super.el.classList.toggle('active', !!a.cast && !a.cast.surge)
   slots.surge.el.classList.toggle('active', !!a.cast?.surge)
   const powerOff = a.energy < 13 || (selection === 3 && a.flareCharges <= 0) || (selection === 2 && !a.ground)

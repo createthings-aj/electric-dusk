@@ -259,7 +259,9 @@ check('all four fighters can clear the vent-to-bridge route while attacking', ()
         reached = false
       for (let n = 0; n < 180; n++) {
         const jump = !jumped && a.p.z < -3.65
-        const input = { ...empty(), z: 1, sprint, jump, signature: jump }
+        // Earth's Fault Stomp needs footing, so Earth strikes on the stride before the jump.
+        const signature = style === 2 ? !jumped && !a.cast && a.p.z < -3.3 : jump
+        const input = { ...empty(), z: 1, sprint, jump, signature }
         m.move(a, input, rules.step)
         m.actions(a, input)
         m.castStep(a, rules.step)
@@ -749,6 +751,22 @@ check('bots recover within a second when a wall or stair blocks their route',()=
     }
   }
   assert(worst*rules.step<1,'blocked for '+(worst*rules.step).toFixed(2)+' s')
+})
+check('Earth needs footing for Fault Stomp and Surge, like Shale Ridge',()=>{
+  for(const kind of ['signature','ultimate'] as const){
+    const m=new Match(2,1,anchors);m.bot=()=>empty()
+    const a=m.me,b=m.fighters[0]
+    m.fighters.forEach((f,i)=>{f.p.set(-10+i*0.1,0,20+i*3);f.safe=0})
+    a.p.set(0,3,2);a.vel.set(0,6,0);a.ground=false;a.yaw=0;a.ultimate=100
+    b.p.set(0,0,5.6);b.safe=0
+    m.tick({...empty(),[kind]:true})
+    assert(!a.cast,kind+' cast in mid-air')
+    for(let n=0;n<120;n++)m.tick(empty())
+    assert.equal(b.hp,b.maxHealth,kind+' hit from mid-air')
+    assert(a.ground)
+    m.tick({...empty(),[kind]:true})
+    assert(a.cast,kind+' after landing')
+  }
 })
 check('Fire can kick once per flare, retains its second charge and cannot kick from a dodge',()=>{
   for(const dodge of [true,false]){
