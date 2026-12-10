@@ -5,7 +5,7 @@ import { graffitiInk } from './graffitiInk'
 import { waterIllustration } from './celWater'
 import { locomotion } from './locomotion'
 import { outlineView } from './celSculpt'
-import { shardBurst } from './vfx'
+import { shardBurst, particleField } from './vfx'
 import { springBones, springSpecs } from './springBones'
 import { rockWallPool } from './earthWall'
 import { defenceArt } from './defenceArt'
@@ -266,6 +266,13 @@ const elementShards = [
   ['#cba263', '#e9bd68', '#886849'],
   ['#ff663d', '#ffc049', '#fff1a5'],
 ]
+/** Ground dust (slides, landings), element streaks (dashes, rides) and pickup sparkle. */
+const dust = particleField(scene, new T.IcosahedronGeometry(1, 0), 260, { gravity: 0.7, drag: 5.5, align: false })
+const streaks = particleField(scene, new T.BoxGeometry(0.5, 1, 0.5), 160, { gravity: 0, drag: 2.5, align: true })
+const sparkle = particleField(scene, new T.OctahedronGeometry(1, 0), 120, { gravity: 0.5, drag: 1.2, align: false })
+const dustTone = [new T.Color('#e3dbd0'), new T.Color('#bfb6ad'), new T.Color('#d0c6bb')]
+const streakTone = elementShards.map((c) => c.map((x) => new T.Color(x)))
+const sparkleTone = Object.fromEntries(Object.entries(pickupInfo).map(([k, v]) => [k, [new T.Color(v.color), new T.Color('#ffffff')]])) as Record<string, T.Color[]>
 const flashTint = elementShards.map((c) => new T.Color(c[1]).lerp(new T.Color('#ffffff'), 0.55))
 /** How long a knocked-out fighter stays on screen: a white pop, then it shrinks into its shards. */
 const KO_TIME = 0.36
@@ -415,6 +422,10 @@ export class ArenaView {
   private seenFlash: number[] = []
   private seenCast: number[] = []
   private seenLanding = 1
+  private seenLand = [1, 1, 1, 1]
+  private seenDash = [0, 0, 0, 0]
+  /** Fractional particles carried between frames: slide dust and ride streaks per fighter. */
+  private emitAcc = [0, 0, 0, 0, 0, 0, 0, 0]
   private koAt: number[] = []
   private idle: number[] = [0, 0, 0, 0]
   /** Camera shake: trauma rises on impacts and decays; the shake is trauma squared (Eiserloh, GDC 2016). */
@@ -441,7 +452,8 @@ export class ArenaView {
       this.seenCast = match.fighters.map((a) => a.cast?.age ?? -1)
       this.koAt = [-9, -9, -9, -9]
       this.trauma = 0
-      shards.clear()
+      shards.clear(); dust.clear(); streaks.clear(); sparkle.clear()
+      this.seenLand = [1, 1, 1, 1]; this.seenDash = [0, 0, 0, 0]; this.emitAcc = [0, 0, 0, 0, 0, 0, 0, 0]
     }
     this.frameStep = Math.min(0.1, Math.max(0, gameTime - this.frameTime))
     this.frameTime = gameTime
@@ -672,6 +684,12 @@ export class ArenaView {
       pickupModels[i].spin.rotation.y = gameTime * (pickupModels[i].kind === 'charge' ? 2.6 : 1.6)
       pickupModels[i].label.visible = group.position.distanceTo(camera.position) < 16
       group.position.y = p.y + 0.6 + (this.reduced ? 0 : Math.sin(gameTime * 3 + i) * 0.065)
+      // A slow sparkle rises around pickups that are ready.
+      if (group.visible && !this.reduced && sparkle.rand() < this.frameStep * 5) {
+        const ang = sparkle.rand() * Math.PI * 2, tone = sparkleTone[pickupModels[i].kind]
+        sparkle.emit(group.position.x + Math.cos(ang) * 0.38, p.y + 0.25 + sparkle.rand() * 0.5, group.position.z + Math.sin(ang) * 0.38,
+          0, 0.55 + sparkle.rand() * 0.4, 0, 0.7 + sparkle.rand() * 0.3, 0.035 + sparkle.rand() * 0.02, tone[sparkle.rand() < 0.3 ? 1 : 0])
+      }
     })
     drawWall(match.walls[0])
     emberPools.forEach((m, i) => {
@@ -685,6 +703,7 @@ export class ArenaView {
     const step = Math.min(0.1, Math.max(0, gameTime - this.shardTime))
     this.shardTime = gameTime
     shards.update(this.reduced ? step * 1.6 : step)
+    dust.update(step); streaks.update(step); sparkle.update(step)
     renderRefraction(scene, camera)
     renderer.render(scene, camera)
   }
@@ -744,6 +763,54 @@ export class ArenaView {
     scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true } })
     try { renderer.compile(scene, camera) } finally { for (const o of hidden) o.visible = false }
   }
+  /** Dust when a fighter lands or slides, element streaks when a rival dashes or rides. Render only. */
+  private motionFx(a: Match['fighters'][number], i: number, own: boolean) {
+    const dt = this.frameStep, r = dust.rand
+    const alive = a.hp > 0
+    // Landing: a low ring of dust that spreads from the feet, bigger for harder landings.
+    if (alive && a.ground && a.landingAge < (this.seenLand[i] ?? 1) && a.landingLoad > 0.3) {
+      const load = Math.min(1.4, a.landingLoad), n = Math.round(7 + 6 * load)
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2 + r() * 0.4, sp = 0.9 + 1.6 * load * (0.7 + r() * 0.5)
+        dust.emit(a.p.x + Math.cos(ang) * 0.22, a.p.y + 0.05, a.p.z + Math.sin(ang) * 0.22, Math.cos(ang) * sp, 0.25 + r() * 0.35, Math.sin(ang) * sp,
+          0.34 + r() * 0.16, (0.07 + r() * 0.05) * (0.8 + 0.4 * load), dustTone[k % 3])
+      }
+    }
+    this.seenLand[i] = a.landingAge
+    // Slide: a steady spray of dust kicked up behind the feet.
+    const speed = Math.hypot(a.vel.x, a.vel.z)
+    if (alive && a.sliding > 0 && a.ground && speed > 1) {
+      this.emitAcc[i] += dt * 38
+      const bx = -a.vel.x / speed, bz = -a.vel.z / speed
+      while (this.emitAcc[i] >= 1) {
+        this.emitAcc[i]--
+        const side = (r() - 0.5) * 0.5
+        dust.emit(a.p.x + bx * 0.25 - bz * side, a.p.y + 0.06, a.p.z + bz * 0.25 + bx * side,
+          bx * speed * 0.18 - bz * side * 1.4, 0.35 + r() * 0.5, bz * speed * 0.18 + bx * side * 1.4, 0.32 + r() * 0.18, 0.06 + r() * 0.06, dustTone[(r() * 3) | 0])
+      }
+    } else this.emitAcc[i] = 0
+    if (own || this.reduced || !alive) { this.seenDash[i] = a.dash; return }
+    // Dash start: a burst of thin streaks along the body, trailing behind.
+    const tone = streakTone[i]
+    if (a.dash > 0 && (this.seenDash[i] ?? 0) <= 0 && speed > 1) {
+      const bx = -a.vel.x / speed, bz = -a.vel.z / speed
+      for (let k = 0; k < 9; k++) {
+        const h = 0.25 + r() * 1.35, side = (r() - 0.5) * 0.7
+        streaks.emit(a.p.x - bz * side, a.p.y + h, a.p.z + bx * side, bx * (3 + r() * 2), 0, bz * (3 + r() * 2), 0.18 + r() * 0.1, 0.03 + r() * 0.015, tone[k % 3], 9)
+      }
+    }
+    this.seenDash[i] = a.dash
+    // Wall ride and banked glide: a steady trail of streaks.
+    if ((a.ride > 0 || a.glide > 0) && speed > 1) {
+      this.emitAcc[4 + i] += dt * 30
+      const bx = -a.vel.x / speed, bz = -a.vel.z / speed
+      while (this.emitAcc[4 + i] >= 1) {
+        this.emitAcc[4 + i]--
+        const h = 0.3 + r() * 1.2, side = (r() - 0.5) * 0.6
+        streaks.emit(a.p.x + bx * 0.3 - bz * side, a.p.y + h, a.p.z + bz * 0.3 + bx * side, bx * 2.2, 0, bz * 2.2, 0.2 + r() * 0.1, 0.026 + r() * 0.012, tone[(r() * 3) | 0], 8)
+      }
+    } else this.emitAcc[4 + i] = 0
+  }
   /** Notices hits, knockouts, landings and nearby releases this frame: shards and camera trauma. Render only. */
   private feel(match: Match, gameTime: number) {
     const me = match.me
@@ -769,6 +836,7 @@ export class ArenaView {
         const d = a.p.distanceTo(me.p)
         this.trauma += own ? 0.16 : d < 14 ? 0.22 * (1 - d / 14) : 0
       }
+      this.motionFx(a, i, own)
       this.seenHp[i] = a.hp
       this.seenFlash[i] = a.flash
       this.seenCast[i] = age

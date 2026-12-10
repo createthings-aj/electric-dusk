@@ -200,3 +200,13 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Known and left: elbow flex reaches 150-161 deg in Earth's and Fire's guard (in-plane, but past a real elbow's ~150). Limiting it would move the hands.
 - Evidence: docs/audit/evidence/m2-part3/elbows-*-signature.jpg (before/after strips).
 
+## 2.4 VFX library: motion effects (2026-12-10, deployed)
+- src/vfx.ts gains particleField: pooled, instanced, one draw call per shape, fixed arrays, nothing allocated per frame; pops in, holds, shrinks away.
+- Wired in artists.ts (motionFx and the pickup loop), from state the renderer already reads (render only):
+  - landing dust ring, scaled by landing load (all fighters);
+  - slide dust kicked up behind the feet (all fighters);
+  - element-coloured streaks on dash start and during wall ride / banked glide (rivals only, off with Reduced motion);
+  - slow sparkle rising over pickups that are ready (off with Reduced motion).
+- Draw calls +3. Checks: npm test 74 pass, golden replay unchanged, poses within 1 mm (Chromium and WebKit), sim files untouched, allocation unchanged (20.1 MB/s), frame times in the usual range, no console errors.
+- Not done from 2.4: ambient motes per arena (no per-arena look file exists yet). Next in the plan: 2.8 render-side garbage, then Milestone 3.
+
