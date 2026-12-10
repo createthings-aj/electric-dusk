@@ -292,3 +292,15 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
   - Water's sleeve openings at a steep downward first-person look.
 - Tools for future work are listed in tools/audit/README.md.
 
+
+## Beta readiness (2026-12-10, deployed 76928f8)
+- **Ping:** the client pings every 2 s and the HUD (next to the timer) shows the median of the last 5 round trips: green under 80 ms, amber under 150, red above.
+- **Server limits** (server/src/index.ts): 8 KB message cap (close 1009); per-socket token buckets, 60/s with a 120 burst for everything and 4/s (burst 12) for lobby actions; excess is dropped and 200 drops close the socket with 4008. Inputs need 6 finite numbers.
+- **Name filter** (`offensive()` in src/net/protocol.ts): folds case, accents and look-alike digits, tolerates repeated letters but keeps doubled ones doubled (so "Niger Delta" passes). Long words match anywhere; short ones (dick, cock, kkk…) only as whole words, so Scunthorpe, Cocktail and Dickens pass. Refused names show as "Rioter". Test list in tests/match.ts.
+- **Telemetry** (D1 `riftriot-beta`, server/migrations/, server/src/beta.ts, src/telemetry.ts): visits, practice/tutorial/online match start and end with frame-time stats and the quality level, up to 5 errors per page load, and server-side online match start and end. Stores browser and system family only: no IPs, player ids, names or page addresses. Do Not Track, Global Privacy Control or `?notrack` turn it off; local and file pages never report (`?telemetrytest` forces it for beta.cjs).
+- **Read it:** `cd server && npm run report` (last 7 days; `npm run report -- 30`, or `-- 7 local` for the dev database).
+- **Version label:** build.cjs stamps the git short hash (plus "+" for uncommitted src changes) as `__RIFT_VERSION__`; it appears in the lobby footer and in every report, and deploy sets the Worker's `VERSION` (shown in /api/health). Deploy now also applies D1 migrations.
+- **Feedback:** "Send feedback" in the lobby footer and the pause menu opens a form (up to 1000 characters, 3 per minute per visitor) stored with version, browser and game context (mode, map, fighter, quality, ping).
+- **Privacy:** src/privacy.html is copied to the site (served at /privacy) and linked from the footer and the form.
+- **Load test** (tools/audit/load.cjs, local wrangler dev on one core): 5, 10 and 25 rooms (50 sockets) hold snapshots at 55.8 to 57.3 ms median, p95 63 to 69 ms, ping under 3 ms, no errors. 50 rooms (100 sockets) saturate the one local core (106% CPU): median 63.6 ms, p95 104 ms, ping 91 ms. On Cloudflare each room is its own Durable Object, so one core is roughly one room's ceiling per machine, not the site's.
+- **Still needs the owner:** a real playtest with people on real machines, a Firefox decision (checks use Chromium and WebKit only), and a target low-end device.
