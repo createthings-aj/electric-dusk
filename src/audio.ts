@@ -1,5 +1,5 @@
 // Rift Riot sound. Element effects are CC0 recordings (src/sound/CREDITS.md) with synth layers for punch;
-// UI and movement sounds are synthesised live; the three songs are original renders (music/funk.py).
+// UI and movement sounds are synthesised live; the three songs are original jungle arrangements (music/neu_jungle.py) built from Rhythm Lab samples.
 // Signal path: voices → sfx bus / music bus → compressor → speakers.
 
 let ctx: BaseAudioContext | undefined
@@ -424,18 +424,18 @@ export const sfx = {
 }
 
 // ── Music ────────────────────────────────────────────────────────────────────
-// Three original funk tracks composed note by note with music-skill (sources in
-// music/funk.py) and played on CC0 sampled drums and bass plus Surge XT synths.
+// Three original 170 BPM jungle tracks arranged in music/neu_jungle.py from the
+// Rhythm Lab "Neu Jungle Vol.2" demo samples (credited in sound/CREDITS.md).
 // They stream from MP3 files and play in order, then start over.
 
-import riotStrut from './sound/music/riot_strut.mp3'
-import neonHustle from './sound/music/neon_hustle.mp3'
-import turboGroove from './sound/music/turbo_groove.mp3'
+import underpass from './sound/music/underpass.mp3'
+import staticSong from './sound/music/static.mp3'
+import deadSignal from './sound/music/dead_signal.mp3'
 
 export const songs = [
-  { title: 'Riot Strut', url: riotStrut },
-  { title: 'Neon Hustle', url: neonHustle },
-  { title: 'Turbo Groove', url: turboGroove },
+  { title: 'Underpass', url: underpass },
+  { title: 'Static', url: staticSong },
+  { title: 'Dead Signal', url: deadSignal },
 ]
 let songIndex = 0,
   player: HTMLAudioElement | undefined,

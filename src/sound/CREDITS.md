@@ -21,4 +21,8 @@ The element sound effects in `sfx/` are cut, layered and level-matched from thes
 | `air_dash.mp3` | [Sfx - Whoosh High 1 (9).wav](https://freesound.org/s/568303/) | Sheyvan |
 | `air_super.mp3` | [121 Wind sweep down phase yy68o9](https://freesound.org/s/762855/) | SamuSounds79 |
 
-All other sounds and the music in the three songs are original to Rift Riot.
+## Music
+
+The three songs (Underpass, Static, Dead Signal) are original arrangements by Rift Riot (`music/neu_jungle.py`), built from samples in the **Neu Jungle Vol.2** demo pack by [Rhythm Lab](https://www.rhythm-lab.com) (drum breaks, basses and effects), used under Rhythm Lab's royalty-free terms (https://rhythm-lab.com/faq). The samples themselves are not in this repository.
+
+All other sounds are original to Rift Riot.

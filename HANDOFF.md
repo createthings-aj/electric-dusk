@@ -42,3 +42,24 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 - Lobby has an **Arena** picker (saved in settings `map`). Practice always uses Signal Works. Tab's site plan rebuilds per map.
 - Pickups were redesigned after the owner said the "diamond thing" was vague: a white medkit (Health), a mint battery (Energy), and Overdrive (the old "charge": a gold bolt in rings under a light beam). Each has a floating name tag within 16 m. Pause → Pickups explains them.
 - Tests: 71 sim checks, including per-map placement, a bot match with the event running on each map, and Express KO credit.
+
+## Soundtrack: Underpass, Static, Dead Signal (December 9 late)
+- The owner approved v4 of three dark 170 BPM jungle tracks, which replace Riot Strut, Neon Hustle and Turbo Groove (those are still in git history and `music/funk.py`).
+- Generator: `music/neu_jungle.py <pack dir> <out dir> [track ...]`. It arranges samples from Rhythm Lab's free "Neu Jungle Vol.2" demo pack. The samples are not in the repo; keep the unzipped pack locally to re-render. Credits are in `src/sound/CREDITS.md`.
+- Owner direction, in order:
+  - Minimal, break-focused, jungle.
+  - Not too gated.
+  - Quiet rides and crashes.
+  - Sidechain the bass under the drums.
+  - No drone pads.
+  - The bass must switch up, not loop.
+  - Stay low: nothing above the root, falling fills.
+  - Use the held sub (heard at about 50 s in Underpass) often as a counter-bass.
+- The bass sections use `low_bass()` with these patterns:
+  - the song's main lines;
+  - `hold`, a long sub;
+  - `counter`, a sub counter-line under sparse reese hits;
+  - `fall`, a falling fill;
+  - rests.
+- Licence: Rhythm Lab's FAQ says its samples are royalty-free to use anywhere, except a few packs it doesn't name. No demo-specific terms were found. The owner chose to ship.
+- The owner asked to copy the demo song in Rhythm Lab's video. That was declined because it is their composition; these are original arrangements instead.

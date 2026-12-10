@@ -55,7 +55,9 @@ SONGS = {
     'rave_break': dict(title='Rave Signal', tempo=150, root=31, swing=0.52, hats='sixteenths',  # G · hardcore rave break
                        texture='motif', texture_patch='trance_stab', motif=[(3, 0), (11, 3)]),
     'jungle_break': dict(title='Rail Cut', tempo=170, root=28, swing=0.5, hats='ride',  # E · jungle break
-                         texture='pad', texture_patch='prophet_vs', chord=(0, 7, 15)),
+                         texture='pad', texture_patch='prophet_vs', chord=(0, 7, 15),
+                         # Owner picked this one: a looser gate so the break breathes, and quieter cymbals on their own part.
+                         gate={'threshold_db': -45, 'range_db': -20, 'attack_ms': 1, 'release_ms': 120}, cymbals=True),
 }
 
 FORM = [('intro', 4), ('A', 8), ('B', 8), ('drop', 4), ('C', 8), ('outro', 8)]
@@ -79,7 +81,10 @@ def write(key):
     duck = {'by': 'kit', 'keys': [KICK], 'depth_db': 6, 'release_ms': 110}
     kit = song.part('kit', 'drums', 'rusty 0:0', drums=True, performance=sw,
                     mix={'level_dbfs': -12, 'reverb_db': -30, 'space': 'room', 'saturate': {'drive': 0.35, 'curve': 'tanh'},
-                         'noise_gate': {'threshold_db': -28, 'range_db': -60, 'attack_ms': 0.5, 'release_ms': 35}})
+                         'noise_gate': S.get('gate', {'threshold_db': -28, 'range_db': -60, 'attack_ms': 0.5, 'release_ms': 35})})
+    # Rides and crashes sit on their own part, well under the break, when the song asks for it.
+    cym = None if not S.get('cymbals') else song.part('cymbals', 'drums', 'rusty 0:0', drums=True, performance=sw,
+                    mix={'level_dbfs': -19, 'highpass': 400, 'reverb_db': -30, 'space': 'room'})
     layer = song.part('layer', 'drums', engine='drum_synth', drums=True, kit={'style': '909', 'tune': 1},
                       mix={'level_dbfs': -20, 'highpass': 35, 'reverb_db': None,
                            'noise_gate': {'threshold_db': -30, 'range_db': -60, 'attack_ms': 0.5, 'release_ms': 40}})
@@ -137,7 +142,10 @@ def write(key):
             # hats
             if S['hats'] == 'ride':
                 for st in range(0, 16, 2):
-                    hit(beat(st), RIDE if ident in ('B', 'C') else HAT, 84 if st % 4 == 0 else 60)
+                    if ident in ('B', 'C'):
+                        hit(beat(st), RIDE, 70 if st % 4 == 0 else 56)
+                    else:
+                        hit(beat(st), HAT, 84 if st % 4 == 0 else 60)
             elif S['hats'] == 'sixteenths':
                 for st in range(16):
                     if ident == 'intro' and st % 2:
@@ -147,7 +155,10 @@ def write(key):
                 for st in range(0, 16, 2):
                     hit(beat(st), OPEN if st == 14 and k % 2 else HAT, 88 if st % 4 == 0 else 66)
             if k == 0 and ident != 'intro':
-                hit(1, CRASH, 116)
+                if not S.get('cymbals'):
+                    hit(1, CRASH, 116)
+                elif ident in ('A', 'C'):  # crashes only where the break comes back in: after the intro and after the drop
+                    hit(1, CRASH, 80)
             if roll:  # the only rolls: 32nds on beats 3 and 4
                 for i, st in enumerate(range(8, 16)):
                     hit(beat(st), SNARE, 90 + i * 4)
@@ -155,6 +166,8 @@ def write(key):
         for (pos, key_), vel in sorted(ev.items(), key=lambda kv: kv[0][0]):
             if isinstance(key_, str):
                 layer.note(b, pos, int(key_[1:]), 0.25, velocity=vel)
+            elif cym and key_ in (RIDE, CRASH):
+                cym.note(b, pos, key_, 0.25, velocity=vel)
             else:
                 kit.note(b, pos, key_, 0.125 if pos % 0.25 else 0.25, velocity=vel)
 
