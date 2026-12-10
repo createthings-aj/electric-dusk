@@ -63,6 +63,8 @@ type Game = {
   slots: Slot[]
   queues: Map<string, NetInput[]>
   acks: Map<string, number>
+  /** When each player's inputs last arrived (ms). */
+  heard: Map<string, number>
   events: NetEvent[]
   tick: number
   last: number
@@ -71,6 +73,7 @@ type Game = {
 }
 const anchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 const STEP_MS = rules.step * 1000
+const QUIET_MS = 3000
 
 export class Room extends DurableObject<Env> {
   private meta?: Meta
@@ -167,7 +170,7 @@ export class Room extends DurableObject<Env> {
       match.humans.add(s.fighter)
       match.inputs[s.fighter] = empty()
     }
-    this.game = { match, def, slots, queues: new Map(), acks: new Map(), events: [], tick: 0, last: Date.now(), acc: 0,
+    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], tick: 0, last: Date.now(), acc: 0,
       timer: setInterval(() => this.step(), 8) }
     m.phase = 'playing'
     m.startsAt = null
@@ -186,13 +189,21 @@ export class Room extends DurableObject<Env> {
     if (g.acc < STEP_MS) return
     useMap(g.def)
     const match = g.match
+    // A connection can die without closing (wifi drops). Silent players are played by a bot until they are back.
+    for (const s of g.slots) {
+      const quiet = now - (g.heard.get(s.id) ?? 0) > QUIET_MS
+      if (quiet && match.humans.has(s.fighter)) {
+        match.humans.delete(s.fighter)
+        match.inputs[s.fighter] = null
+      }
+    }
     while (g.acc >= STEP_MS && !match.ended) {
       g.acc -= STEP_MS
       for (const s of g.slots) {
         if (!match.humans.has(s.fighter)) continue
         const q = g.queues.get(s.id)
         // A client running ahead builds a queue; drop the backlog so its inputs stay fresh.
-        if (q && q.length > 10) q.splice(0, q.length - 3)
+        if (q && q.length > 6) q.splice(0, q.length - 2)
         const n = q?.shift()
         if (!n) continue // no new input: keep using the last one
         match.inputs[s.fighter] = unpackInput(n)
@@ -284,6 +295,12 @@ export class Room extends DurableObject<Env> {
       let q = this.game.queues.get(mine.id)
       if (!q) this.game.queues.set(mine.id, (q = []))
       for (const n of msg.i.slice(0, 20)) if (Array.isArray(n) && n.length === 6) q.push(n)
+      this.game.heard.set(mine.id, Date.now())
+      const slot = this.game.slots.find((s) => s.id === mine.id)
+      if (slot && !this.game.match.humans.has(slot.fighter)) {
+        this.game.match.humans.add(slot.fighter)
+        this.game.match.inputs[slot.fighter] = empty()
+      }
       return
     }
     await this.loadMeta()

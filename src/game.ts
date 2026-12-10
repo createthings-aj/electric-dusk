@@ -251,6 +251,10 @@ let net: null | {
   over: boolean
   /** Facing comes from the server at the start and after each respawn; after that this browser owns it. */
   synced: boolean
+  /** Last server tick and the last of our inputs it had used (for checks). */
+  k: number
+  a: number
+  snaps: number
 } = null
 const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
@@ -264,7 +268,7 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
     match.humans.add(s.fighter)
     match.inputs[s.fighter] = empty()
   }
-  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false }
+  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0 }
   beginPlay()
 }
 function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
@@ -275,6 +279,9 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
   let yaw = me.yaw,
     pitch = me.pitch
   applyMatch(match, msg.s)
+  net.k = msg.k
+  net.a = msg.a
+  net.snaps++
   if (!net.synced || (wasDown && match.me.hp > 0)) {
     yaw = match.me.yaw
     pitch = match.me.pitch
@@ -298,7 +305,7 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
 // Test hook: ?nettest exposes the online state to browser checks.
 if (new URLSearchParams(location.search).has('nettest'))
   (window as unknown as Record<string, unknown>).riftNet = () => net && {
-    me: match.player, humans: [...match.humans], snaps: net.seq, pending: net.pending.length,
+    me: match.player, humans: [...match.humans], seq: net.seq, k: net.k, a: net.a, snaps: net.snaps, pending: net.pending.length,
     fighters: match.fighters.map((f) => ({ x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, pitch: f.pitch, hp: f.hp, score: f.score })), time: match.time, remaining: match.remaining,
   }
 function endOnline() {
