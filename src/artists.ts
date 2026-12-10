@@ -164,6 +164,7 @@ export async function loadFighter(file: string, i: number) {
     'Chest',
     'Foot_R',
     'Foot_L',
+    'Head',
   ].map(n => joint(n) as T.Bone)
   mix.setTime(0)
   const pose = [...new Set(gltf.animations.at(-1)!.tracks.map(track => track.name.split('.')[0]))].map(name => {
@@ -845,6 +846,9 @@ export class ArenaView {
     const ch = r.bones[8]
     ch.rotateX(-f.lean * amount) // negative X tips this rig's chest forward
     r.root.rotateZ(f.roll * amount)
+    // The head trails the turn by ~80 ms: it lags by the angle the body turned in that time, at most 9 degrees.
+    const trail = T.MathUtils.clamp(-f.turn * 0.08, -0.16, 0.16)
+    r.bones[11].rotateY(trail * amount)
     // Landing squash: up to 6% for 150 ms, volume kept.
     if (!fading && a.ground && a.landingAge < 0.15 && a.landingLoad > 0.2) {
       const q = 0.06 * Math.min(1, a.landingLoad) * Math.sin(Math.PI * (a.landingAge / 0.15)) * recover

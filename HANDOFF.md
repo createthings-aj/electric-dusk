@@ -277,3 +277,18 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Owner decision pending: keep (turn on for everyone), tune (hold length, shake, include basic attacks), or drop.
 - 2026-12-10 owner: "Turn it on". Hit-stop is now on for everyone; `?hitstop=0` turns it off. The victim shake is skipped with the reduced-motion setting (the hold stays). The audit harness keeps it off so existing baselines stay comparable; tools/audit/hitstop.cjs shows it on.
 
+## Close-out (2026-12-10, deployed)
+- World shadows now fall away from the fighters' light (.40,.80,.50) on every map (owner decision after a side-by-side). court.ts castShadow paints each block's shadow as the convex hull of its footprint and the footprint moved along the light. Evidence: docs/audit/evidence/shadow-direction-compare.jpg.
+- Head trails turns (the 2.3 leftover): up to 9 degrees, ~80 ms behind the body, rivals only, scaled by `recover` so it is absent during signature clips. Probe: a steady 3.6 rad/s left turn puts the head 8.3 degrees behind.
+- Checks: npm test 76; poses.cjs all 20 within 1 mm in Chromium and WebKit; real matches clean; sim files untouched.
+
+### Audit status: complete
+- Milestones 0-3 are done and live, including hit-stop (on; ?hitstop=0 to compare).
+- Left by decision or rule, not forgotten:
+  - Sim-side garbage (2.8): it lives in the sim's `move`, which the movement rule protects.
+  - Rival interpolation buffer (3.1): it would split rivals from their effects.
+  - Fire's soft VFX style: kept as approved.
+  - Ambient motes per arena (2.4): needs a per-arena look decided first.
+  - Water's sleeve openings at a steep downward first-person look.
+- Tools for future work are listed in tools/audit/README.md.
+

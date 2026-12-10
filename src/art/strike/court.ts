@@ -405,6 +405,22 @@ fascia(-(bounds.x-.05), 2.3, 12, 9, 1.55, 'TURBINE HALL', '01', mint, Math.PI / 
 fascia((bounds.x-.05), 2.3, 16, 9, 1.55, 'CARGO LOOP', '03', coral, -Math.PI / 2)
 
 // Cast shadows are printed once onto the concrete. Movers retain their contact discs.
+// They fall away from the same light the fighters are shaded by, (.40, .80, .50): per metre of height, half a
+// metre toward -x and 0.625 m toward -z (owner decision, Dec 10; they used to fall the other way).
+const SHADOW = [-0.40 / 0.80, -0.50 / 0.80]
+/** Adds the shadow of a box (footprint x,z,w,d; height top) to the current path: the convex hull of its footprint
+ * and the footprint moved along the light. */
+function castShadow(g: CanvasRenderingContext2D, x: number, z: number, w: number, d: number, top: number) {
+  const dx = top * SHADOW[0], dz = top * SHADOW[1], pts: [number, number][] = []
+  for (const [ox, oz] of [[0, 0], [dx, dz]]) pts.push([x + ox, z + oz], [x + w + ox, z + oz], [x + w + ox, z + d + oz], [x + ox, z + d + oz])
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p) } h.pop(); return h }
+  const hull = [...half(pts), ...half([...pts].reverse())]
+  g.moveTo(hull[0][0], hull[0][1])
+  for (const p of hull.slice(1)) g.lineTo(p[0], p[1])
+  g.closePath()
+}
 const shadowCanvas = document.createElement('canvas')
 shadowCanvas.width = 40*bounds.x
 shadowCanvas.height = 40*bounds.z
@@ -414,19 +430,7 @@ sc.translate(bounds.x, bounds.z)
 sc.beginPath()
 for (const b of solids) {
   if (b.top < 0.5 || b.top - b.base < 0.15) continue
-  const x = b.x - b.w / 2,
-    z = b.z - b.d / 2,
-    u = x + b.w,
-    v = z + b.d,
-    dx = b.top * 0.52,
-    dz = b.top * 0.38
-  sc.moveTo(x, z)
-  sc.lineTo(u, z)
-  sc.lineTo(u + dx, z + dz)
-  sc.lineTo(u + dx, v + dz)
-  sc.lineTo(x + dx, v + dz)
-  sc.lineTo(x, v)
-  sc.closePath()
+  castShadow(sc, b.x - b.w / 2, b.z - b.d / 2, b.w, b.d, b.top)
 }
 sc.fillStyle = 'rgba(34,30,61,.34)'
 sc.fill()
@@ -543,9 +547,7 @@ function shadows(list: { x: number; z: number; w: number; d: number; top: number
   g.beginPath()
   for (const s of list) {
     if (s.top < 0.5 || s.top - s.base < 0.15 || s.base > 4) continue
-    const x = s.x - s.w / 2, z = s.z - s.d / 2, u = x + s.w, v = z + s.d, dx = s.top * 0.52, dz = s.top * 0.38
-    g.moveTo(x, z); g.lineTo(u, z); g.lineTo(u + dx, z + dz); g.lineTo(u + dx, v + dz); g.lineTo(x + dx, v + dz); g.lineTo(x, v)
-    g.closePath()
+    castShadow(g, s.x - s.w / 2, s.z - s.d / 2, s.w, s.d, s.top)
   }
   g.fillStyle = 'rgba(34,30,61,.34)'
   g.fill()
