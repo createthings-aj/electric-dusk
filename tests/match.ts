@@ -8,6 +8,7 @@ import { areaName, bounds, pads } from '../src/district'
 import { groundWaypoint } from '../src/navigation'
 import { segmentBox, spawns, supplies, solids, contains, useMap, signalWorks } from '../src/level'
 import { maps } from '../src/maps'
+import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
 import fixture from './release-anchors.json'
 
 // Sampled at the approved clip release frames by the live Three.js rig loader.
@@ -966,4 +967,17 @@ for (const def of maps.slice(1)) {
     }
   })
 }
+check('online lobby: vote map list matches the maps, tally and names behave', () => {
+  assert.deepEqual([...MAP_IDS], maps.map((m) => m.id))
+  const v = (...ids: (string | null)[]) => ids.map((vote) => ({ vote: vote as never }))
+  assert.equal(tally(v('monsoon-market', 'broadcast-peak', 'monsoon-market', null)), 'monsoon-market')
+  const tied = new Set(Array.from({ length: 60 }, () => tally(v('signal-works', 'last-train-depot'))))
+  assert.deepEqual([...tied].sort(), ['last-train-depot', 'signal-works'])
+  assert.equal(new Set(Array.from({ length: 200 }, () => tally(v(null, null)))).size, MAP_IDS.length)
+  assert.equal(cleanName('  <b>Zed</b>!!  '), 'bZedb')
+  assert.equal(cleanName(''), 'Rioter')
+  assert.equal(cleanName('x'.repeat(40)).length, 16)
+  for (let i = 0; i < 50; i++) assert(isCode(makeCode()))
+  assert(!isCode('RIOT7') && !isCode('raz47') && isCode('RAZ47'))
+})
 console.log(passed + ' checks passed')

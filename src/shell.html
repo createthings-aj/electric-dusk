@@ -98,9 +98,8 @@
       .pickup-list li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
       .pickup-list i { font-style: normal; color: var(--c); font-weight: 900; width: 18px; text-align: center; }
       .pickup-list b { min-width: 86px; }
-      .arena-blurb { margin: -4px 0 4px; font-size: 14px; opacity: .8; min-height: 1.2em; }
-      .level, .arena { padding: 8px 15px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
-      .level[aria-pressed='true'], .arena[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+      .level { padding: 8px 15px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
+      .level[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
       .play-row { display: grid; gap: 10px; }
       #start { font-size: 30px; min-height: 64px; }
       #tutorial-start { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -120,6 +119,50 @@
         display: block; font: italic 800 clamp(38px, 4.6vw, 72px)/1 var(--heading); letter-spacing: -.02em;
         text-shadow: 3px 3px 0 #20243099, 0 2px 12px #20243088; text-transform: uppercase;
       }
+
+      /* Map select and online lobby */
+      .overlay { position: fixed; inset: 0; z-index: 3; overflow-y: auto; background: #12141ffa; display: grid; place-items: start center; padding: clamp(14px, 3vw, 36px); }
+      .overlay-inner { width: min(1060px, 100%); display: grid; gap: 16px; }
+      .overlay header { display: flex; align-items: center; gap: 16px; }
+      .overlay h2 { margin: 0; font-size: clamp(34px, 4.6vw, 56px); line-height: 1; text-transform: uppercase; transform: rotate(-1.5deg); }
+      .back { padding: 9px 16px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
+      .back:hover { background: #363c55; }
+      .map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+      .map-card {
+        position: relative; display: block; padding: 0; overflow: hidden; text-align: left; border-radius: 16px;
+        background: #202436; box-shadow: 0 5px 0 #0b0d15; transition: transform .15s, box-shadow .15s, opacity .2s;
+      }
+      .map-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+      .map-card:hover, .map-card:focus-visible { transform: translateY(-4px) rotate(-.6deg); box-shadow: 6px 8px 0 var(--shadow); }
+      .map-caption { display: grid; gap: 3px; padding: 12px 14px 14px; }
+      .map-caption b { font: italic 800 24px/1 var(--heading); text-transform: uppercase; }
+      .map-caption em { font-style: normal; font-weight: 700; color: var(--acid); font-size: 14px; }
+      .map-caption small { color: #cfd3de; font-size: 13px; }
+      .map-card[aria-pressed='true'] { outline: 4px solid var(--acid); outline-offset: -4px; }
+      .map-card.winner { outline: 5px solid var(--acid); outline-offset: -5px; transform: scale(1.02); }
+      .map-card.loser { opacity: .35; }
+      .map-votes { position: absolute; top: 10px; right: 10px; display: flex; gap: 5px; align-items: center; }
+      .map-votes i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #12141f; }
+      .map-votes b { min-width: 30px; padding: 2px 8px; border-radius: 999px; background: var(--acid); color: var(--ink); font: italic 800 20px var(--heading); text-align: center; }
+      .online-join { width: min(440px, 100%); display: grid; gap: 12px; }
+      .field { display: grid; gap: 6px; font: italic 800 17px var(--heading); text-transform: uppercase; }
+      .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #1b1e2c; color: inherit; font: 600 18px var(--body, inherit); }
+      .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+      .join-form input { text-transform: uppercase; letter-spacing: .15em; }
+      .online-note { min-height: 1.3em; margin: 0; color: #ffd0c4; }
+      .room-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .room-code { font: italic 800 22px var(--heading); text-transform: uppercase; }
+      .room-code b { color: var(--acid); letter-spacing: .12em; font-size: 1.3em; }
+      .room-bar .mini { margin-left: 0; }
+      .seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+      .seat { --c: #3c4156; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; padding: 10px 12px; border-radius: 12px; background: #202436; border-left: 6px solid var(--c); }
+      .seat i { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: var(--c); }
+      .seat em { font-style: normal; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--acid); color: var(--ink); font-weight: 800; }
+      .seat small { color: #cfd3de; }
+      .seat.open { opacity: .6; font-size: 14px; }
+      .seat.open i { border: 2px dashed #8a90a6; background: none; }
+      .vote-status { margin: 0; font: italic 800 22px/1.15 var(--heading); text-transform: uppercase; }
+      .room-actions .primary { flex: 1 1 auto; }
 
       /* Panels */
       #panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 12px; background: #0f1320c4; z-index: 4; overflow: auto; }
@@ -327,17 +370,45 @@
           <button class="level" data-level="1">Normal</button>
           <button class="level" data-level="2">Hard</button>
         </div>
-        <div class="config" role="group" aria-label="Arena" id="arenas">
-          <span>Arena</span>
-        </div>
-        <p class="arena-blurb" id="arena-blurb"></p>
         <div class="play-row">
           <button class="primary" id="start" disabled>Loading…</button>
+          <button class="secondary" id="online-start">Play online</button>
           <button class="secondary" id="tutorial-start" disabled>Practice as Air</button>
         </div>
       </section>
       <div class="fighter-id">
         <span>Super move</span><strong id="preview-move">Spiral Palm</strong>
+      </div>
+    </div>
+    <div id="mapselect" class="overlay" hidden role="dialog" aria-labelledby="maps-title">
+      <div class="overlay-inner">
+        <header><button class="back" id="maps-back">‹ Back</button><h2 id="maps-title">Choose an arena</h2></header>
+        <div class="map-grid" id="map-grid"></div>
+      </div>
+    </div>
+    <div id="online" class="overlay" hidden role="dialog" aria-labelledby="online-title">
+      <div class="overlay-inner">
+        <header><button class="back" id="online-back">‹ Leave</button><h2 id="online-title">Play online</h2></header>
+        <div id="online-join" class="online-join">
+          <label class="field">Your name <input id="online-name" maxlength="16" autocomplete="nickname" placeholder="Rioter" /></label>
+          <button class="primary" id="quick">Quick match</button>
+          <button class="secondary" id="create">Create a private room</button>
+          <form id="join-form" class="join-form">
+            <input id="join-code" maxlength="5" placeholder="Room code" aria-label="Room code" autocapitalize="characters" autocomplete="off" />
+            <button class="secondary">Join</button>
+          </form>
+          <p class="online-note" id="online-note" role="status"></p>
+        </div>
+        <div id="online-room" hidden>
+          <div class="room-bar">
+            <span class="room-code">Room <b id="room-code"></b></span>
+            <button class="mini" id="copy-link">Copy invite link</button>
+          </div>
+          <ol class="seats" id="seats"></ol>
+          <p class="vote-status" id="vote-status" role="status"></p>
+          <div class="map-grid" id="vote-grid"></div>
+          <div class="buttons room-actions" id="room-actions"></div>
+        </div>
       </div>
     </div>
     <div id="hud" hidden>

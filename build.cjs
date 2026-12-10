@@ -26,7 +26,7 @@ const options = {
 }
 
 // Play.html: one self-contained file with every asset embedded, for offline play.
-const single = esbuild.buildSync({ ...options, loader: { '.woff2': 'dataurl', '.bin': 'dataurl', '.mp3': 'dataurl' } })
+const single = esbuild.buildSync({ ...options, loader: { '.woff2': 'dataurl', '.bin': 'dataurl', '.mp3': 'dataurl', '.jpg': 'dataurl' } })
 const script = single.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const bundled =
   '<script type="module">' + script + '</script>\n' +
@@ -43,7 +43,7 @@ if (process.argv[2]) {
     entryNames: 'arena-[hash]',
     assetNames: 'assets/[name]-[hash]',
     publicPath: './',
-    loader: { '.woff2': 'dataurl', '.bin': 'file', '.mp3': 'file' },
+    loader: { '.woff2': 'dataurl', '.bin': 'file', '.mp3': 'file', '.jpg': 'file' },
   })
   let entry = ''
   for (const file of site.outputFiles) {

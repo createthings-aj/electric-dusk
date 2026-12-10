@@ -355,6 +355,27 @@ export class ArenaView {
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
   }
+  /** A fixed overview of the active map with no fighters: used to capture the map-select pictures. */
+  shot(from: [number, number, number], to: [number, number, number], fov = 50) {
+    showArena(map)
+    syncPickups()
+    updateTurbine(0)
+    updateArena(undefined, 0)
+    for (const r of this.rigs) {
+      r.root.visible = r.shadow.visible = false
+      r.bracket.hidden = r.label.hidden = true
+    }
+    for (const p of pickupModels) p.group.visible = p.plate.visible = true
+    drawDefence()
+    drawTechniques([])
+    drawWall()
+    for (const m of emberPools) m.visible = false
+    camera.fov = fov
+    camera.position.set(...from)
+    camera.lookAt(vec(...to))
+    camera.updateProjectionMatrix()
+    renderer.render(scene, camera)
+  }
   private cameraMatch?: Match
   private stanceEye = rules.eye
   render(match: Match, gameTime: number, dt: number, alpha: number) {

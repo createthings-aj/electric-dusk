@@ -63,3 +63,23 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
   - rests.
 - Licence: Rhythm Lab's FAQ says its samples are royalty-free to use anywhere, except a few packs it doesn't name. No demo-specific terms were found. The owner chose to ship.
 - The owner asked to copy the demo song in Rhythm Lab's video. That was declined because it is their composition; these are original arrangements instead.
+
+
+## Map select and online lobby (December 9 late)
+- **Play** now opens a full-screen map select with a picture of each arena (`src/maps/shots/*.jpg`). Clicking one starts the solo match, and the choice is saved as `settings.map`. The old Arena row is gone. To retake the pictures, run a build with `?mapshots` and call `riftShot(id, from, to, fov)`, which `ArenaView.shot()` renders.
+- **Play online** (`src/online.ts`) offers:
+  - Quick match.
+  - Create a private room: a 5-character code plus an invite link, `#room=CODE`.
+  - Join with a code.
+- Rooms hold 4 players. Open seats are shown as bot seats, and the first player is the host. Everyone can vote for a map with the same picture cards:
+  - Private rooms: the host starts a 15 s vote.
+  - Quick match: the vote starts by itself at 2 players.
+  - The vote closes early once everyone has voted. Ties are broken at random, and with no votes a random map wins.
+  - After the vote, players can play the chosen map against bots, and the host can go back to the room.
+- **Online matches themselves are not built yet**; that is phase 1–2 of `docs/multiplayer-plan.md`.
+- **Server:** `server/`, a Cloudflare Worker running two Durable Objects that use SQLite storage, which the Workers Free plan allows:
+  - `Room`: one per code, using the WebSocket hibernation API, with an alarm for the vote timer.
+  - `Matchmaker`: a single instance that tracks open quick-match rooms.
+  - The protocol is in `src/net/protocol.ts`, shared with the client and covered by `npm test`.
+- **Local run:** `cd server && npm install && npm run dev` serves on :8787. Open the game with `?server=http://127.0.0.1:8787`.
+- **Deploying:** the owner runs `cd server && npx wrangler login && npx wrangler deploy`. Then set `LOBBY_SERVER` in `src/net/config.ts` to the printed workers.dev URL and push. Until then, Play online says online play isn't switched on yet.

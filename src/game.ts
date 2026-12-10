@@ -3,7 +3,8 @@ import { ArenaView } from './artists'
 import { Match, empty } from './sim'
 import { createCourtMap } from './courtMap'
 import { useMap, signalWorks, map as activeMap } from './level'
-import { maps, mapById } from './maps'
+import { mapById } from './maps'
+import { setupOnline, openMaps, openOnline, onlineFighter } from './online'
 import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
@@ -102,7 +103,10 @@ function choose(i: number, picked = false) {
   $('#kit-tip').textContent = fighterTips[i]
   $('#guide-kit').textContent = s.name + ' tip: ' + kit.tip + ' Your shield is extra strong against ' + styles[kit.beats].name + '.'
   $('#tutorial-start').innerHTML = icons.practice + 'Practice as ' + s.name
-  if (picked) sfx.pick(i as Elem)
+  if (picked) {
+    sfx.pick(i as Elem)
+    onlineFighter(i)
+  }
   Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
@@ -113,21 +117,6 @@ function setLevel(n: number) {
 }
 levels.forEach((b, k) => (b.onclick = () => { setLevel(k); saveSettings() }))
 setLevel(settings.level)
-const arenaButtons = maps.map((m) => {
-  const b = document.createElement('button')
-  b.className = 'arena'
-  b.textContent = m.name
-  b.onclick = () => { setArena(m.id); saveSettings() }
-  $('#arenas').append(b)
-  return b
-})
-function setArena(id: string) {
-  const m = mapById(id)
-  settings.map = m.id
-  arenaButtons.forEach((b, k) => b.setAttribute('aria-pressed', String(maps[k] === m)))
-  $('#arena-blurb').textContent = m.blurb.replace(/\.?$/, '. ') + 'Favours ' + m.favours + '.'
-}
-setArena(settings.map)
 const control = (keys: string[], label: string) =>
   '<div class="control"><span class="keys">' + keys.map(keycap).join('') + '</span>' + label + '</div>'
 $('#controls-main').innerHTML = [
@@ -446,7 +435,23 @@ function outcome() {
     w = match.fighters.filter((a) => a.score === max)
   return w.length > 1 ? "It's a tie!" : w[0].id === selection ? 'You win!' : styles[w[0].id].name + ' wins!'
 }
-$('#start').onclick = enter
+$('#start').onclick = () => {
+  if (!loaded) return
+  sfx.click()
+  openMaps()
+}
+$('#online-start').onclick = () => openOnline()
+setupOnline({
+  fighter: () => selection,
+  colors: styles.map((s) => s.color),
+  names: styles.map((s) => s.name),
+  playSolo: (id) => {
+    settings.map = mapById(id).id
+    saveSettings()
+    enter()
+  },
+  click: () => sfx.click(),
+})
 $('#tutorial-start').onclick = startTutorial
 $('#guide').onclick = () => showPanel('help')
 $('#continue').onclick = resume
@@ -725,6 +730,14 @@ view
     start.textContent = 'Play!'
     $<HTMLButtonElement>('#tutorial-start').disabled = false
     requestAnimationFrame(frame)
+    // ?mapshots: a developer hook for capturing the map-select pictures (npm run shots).
+    if (new URLSearchParams(location.search).has('mapshots')) {
+      state = 'shots' as typeof state
+      Object.assign(window, { riftShot: (id: string, from: [number, number, number], to: [number, number, number], fov?: number) => {
+        useMap(mapById(id))
+        view.shot(from, to, fov)
+      } })
+    }
   })
   .catch((err) => {
     $('#start').textContent = 'The arena could not load'
