@@ -58,7 +58,8 @@ function dress(m: Mass, coat: string, trim: string, cap = '#cab1a4') {
   const h = m.top - m.base,
     mid = m.base + h / 2
   box(m.x, mid, m.z, m.w, h, m.d, coat)
-  box(m.x, m.top - 0.06, m.z, m.w + 0.05, 0.12, m.d + 0.05, cap)
+  // The cap stands 1 cm proud of the coat: equal tops fight for the same pixels and strobe.
+  box(m.x, m.top - 0.05, m.z, m.w + 0.05, 0.12, m.d + 0.05, cap)
   if (h > 1.4) box(m.x, m.top - 0.5, m.z, m.w + 0.04, 0.1, m.d + 0.04, trim)
   if (m.base < 0.1 && h > 0.6) box(m.x, 0.12, m.z, m.w + 0.05, 0.24, m.d + 0.05, '#373544')
 }
