@@ -24,7 +24,11 @@ export const waveReady = Promise.all([inflate(waveUrl), inflate(crestUrl)]).then
   }
 })
 import { renderer } from '../strike/court'
-const backdrop = new T.WebGLRenderTarget(4, 4, { depthBuffer: true })
+const backdrop = new T.WebGLRenderTarget(4, 4, { depthBuffer: true, colorSpace: T.SRGBColorSpace })
+// Encode the backdrop like the screen (sampling decodes it back to linear), so every material keeps the
+// shader it uses on screen: otherwise three.js swaps each visible material's shader twice a frame while
+// the wave is up. The flag only makes three.js use the target's colour space; it has no XR effect here.
+;(backdrop as any).isXRRenderTarget = true
 const screen = new T.Vector2()
 export const effectsQuality = { low: false }
 /** Decodes the next baked wave frame ahead of time; false once all are ready. Lets the menu do it while idle. */

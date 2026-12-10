@@ -34,7 +34,7 @@ export function wristLimits(mesh: T.SkinnedMesh) {
     const toBody = new T.Quaternion().setFromRotationMatrix(F)
     hands.push({ hand, rest, restInv: rest.clone().invert(), axis, sup, toBody, fromBody: toBody.clone().invert() })
   }
-  const d = new T.Quaternion(), tw = new T.Quaternion(), sw = new T.Quaternion(), v = new T.Vector3(), dir = new T.Vector3()
+  const d = new T.Quaternion(), tw = new T.Quaternion(), twInv = new T.Quaternion(), sw = new T.Quaternion(), v = new T.Vector3(), dir = new T.Vector3()
   const clamp = (x: number, [lo, hi]: number[]) => Math.min(hi * rad, Math.max(lo * rad, x))
   return {
     /** Call after the pose is final and before spring bones. */
@@ -46,7 +46,7 @@ export function wristLimits(mesh: T.SkinnedMesh) {
         v.set(d.x, d.y, d.z)
         const along = v.dot(h.axis)
         tw.set(h.axis.x * along, h.axis.y * along, h.axis.z * along, d.w).normalize()
-        sw.copy(d).multiply(tw.clone().invert())
+        sw.copy(d).multiply(twInv.copy(tw).invert())
         let twist = 2 * Math.atan2(along, d.w)
         if (twist > Math.PI) twist -= 2 * Math.PI
         // Bend, read on body axes in the forearm's frame.

@@ -10,7 +10,7 @@ import * as T from 'three'
  */
 const STEPS = 48
 const q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion(), qa = new T.Quaternion()
-const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3()
+const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), side = new T.Vector3()
 
 export function elbowHinges(mesh: T.SkinnedMesh) {
   const sk = mesh.skeleton
@@ -59,8 +59,9 @@ export function elbowHinges(mesh: T.SkinnedMesh) {
         // Already a forward hinge bend? Then leave the arm exactly as animated.
         a.upper.getWorldQuaternion(Qu)
         v2.copy(W).sub(E).applyQuaternion(q2.copy(Qu).invert())
-        const along = v2.dot(a.uAxis), side = v2.clone().addScaledVector(a.uAxis, -along)
-        const off = Math.atan2(side.clone().cross(a.fwd).length(), side.dot(a.fwd))
+        const along = v2.dot(a.uAxis)
+        side.copy(v2).addScaledVector(a.uAxis, -along)
+        const off = Math.atan2(v3.crossVectors(side, a.fwd).length(), side.dot(a.fwd))
         if (side.length() < 1e-4 * v2.length() || off < 0.035) continue
         a.hand.getWorldQuaternion(Qh)
         // The forearm's own turn about its length (pronation/supination) is kept as animated.
@@ -73,8 +74,10 @@ export function elbowHinges(mesh: T.SkinnedMesh) {
           const psi = (k / STEPS) * 2 * Math.PI - Math.PI, c = solve(a, psi, qa)
           if (c < bestCost) { bestCost = c; bestPsi = psi }
         }
-        for (let h = Math.PI / STEPS; h > 1e-3; h /= 2)
-          for (const psi of [bestPsi - h, bestPsi + h]) { const c = solve(a, psi, qa); if (c < bestCost) { bestCost = c; bestPsi = psi } }
+        for (let h = Math.PI / STEPS; h > 1e-3; h /= 2) {
+          const lo = bestPsi - h, hi = bestPsi + h, cl = solve(a, lo, qa), ch = solve(a, hi, qa)
+          if (cl < bestCost && cl <= ch) { bestCost = cl; bestPsi = lo } else if (ch < bestCost) { bestCost = ch; bestPsi = hi }
+        }
         solve(a, bestPsi, best)
         // Upper arm: new world rotation into its parent's space.
         a.upper.parent!.getWorldQuaternion(Qp)

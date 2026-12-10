@@ -293,7 +293,7 @@ function peak(def: MapDef): Arena {
   const event = def.event?.kind === 'spotlight' ? def.event : undefined
   const r = event?.radius ?? 3
   const shaft = new T.Mesh(new T.CylinderGeometry(r * 0.35, r, 30, 24, 1, true),
-    new T.MeshBasicMaterial({ color: '#fff1b8', transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide }))
+    new T.MeshBasicMaterial({ color: '#fff1b8', transparent: true, opacity: 0.16, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }))
   const disc = new T.Mesh(new T.CircleGeometry(r, 32), new T.MeshBasicMaterial({ color: '#fff1b8', transparent: true, opacity: 0.4, depthWrite: false }))
   disc.rotation.x = -Math.PI / 2
   shaft.visible = disc.visible = false

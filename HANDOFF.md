@@ -216,3 +216,12 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - To retune: open the studio, load the JSON, adjust, export, and replace approvedShapes in src/headProportions.ts.
 - Checks: npm test 74 pass, poses unchanged, no console errors.
 
+## 2.8 Render-side garbage (2026-12-10, deployed)
+- New tools/audit/alloc.cjs profiles garbage by function. Before: 29.3 MB per game second in the harness, with three.js shader look-ups (getParameters and related) at about 2.8 MB/s.
+- Causes and fixes:
+  - Transparent two-sided materials (the Overdrive beam, the Prime Time shaft and the signature effect meshes in art/refine/elements.ts) were drawn in two passes, so three.js flipped their side and re-resolved the shader twice a frame per object. They now use forceSinglePass.
+  - Water's refraction target was encoded as linear while the screen is sRGB, so every visible material swapped shaders twice a frame while the wave was up. The target is now sRGB-encoded (flagged so three.js uses its colour space). Wave captures match within JPEG noise.
+  - Elbow and wrist solvers no longer allocate per frame.
+- After: 25.7 MB per game second; shader look-ups during play went from about 2,800 to under 100 per 15 s. The remainder is the sim (move, segmentBox, contains, floor), which is guarded (G2) and left.
+- Checks: npm test 74, poses unchanged, signature captures pixel-identical, real matches in Chromium and WebKit with no console errors.
+

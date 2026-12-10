@@ -24,6 +24,8 @@ function mesh(g, color, opacity = 1) {
       color,
       side: T.DoubleSide,
       transparent: opacity < 1,
+      // One pass for both sides: two-pass drawing re-resolves the shader twice a frame per object.
+      forceSinglePass: true,
       opacity,
       depthWrite: opacity === 1,
       fog: false,

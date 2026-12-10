@@ -237,7 +237,9 @@ function buildPickups() { return supplies.map((s) => {
       ring.rotation.set(Math.PI / 2 + tilt, 0, 0)
     }
     const beam = mesh(new T.CylinderGeometry(0.12, 0.42, 7, 16, 1, true), new T.MeshBasicMaterial({
-      color: info.color, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide }), group)
+      color: info.color, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide,
+      // One pass: three.js otherwise re-resolves the shader twice a frame for a two-sided transparent material.
+      forceSinglePass: true }), group)
     beam.position.y = 2.9
   }
   const label = tag(info.name, info.color)
