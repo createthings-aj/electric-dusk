@@ -2,6 +2,12 @@
 
 [Play the game](https://createthings-aj.github.io/electric-dusk/) · [Source](https://github.com/createthings-aj/electric-dusk) · [Build and deploy history](https://github.com/createthings-aj/electric-dusk/actions/workflows/pages.yml)
 
+## Current checkpoint · December 9, 2026 (Pacific time)
+
+The latest validated game code is commit `236f92c55aec00b5825a2fb05b58715fc6e7de1f`. [Deployment run 48447128797](https://github.com/createthings-aj/electric-dusk/actions/runs/48447128797) passed and the public page displays the tutorial entry. All 58 simulation checks passed. Local browser checks completed the six interactive practice steps for each of Air, Water, Earth, and Fire in Chromium and Safari/WebKit, including practice pause labels and starting a real match. Firefox testing is excluded at the owner's request.
+
+The owner has not yet reviewed the new tutorials by playing them. First action on the other account: open the public game, select each fighter, use **Learn [element] movement**, and gather the owner's feedback on whether movement and combat feel clear. The interactive lessons explain the wall ride, ice lane, vault, and dash, but the more advanced wall/corner moves are described rather than required for completion. The separate Sites-hosted version is older; use the GitHub Pages link above for review.
+
 ## Start here
 
 Use the GitHub repository's `main` branch as the source of truth. The public game runs locally in a desktop WebGL 2 browser with a keyboard and mouse. Fighter select leads straight into Transit Court, a 46 × 58 m arena with three bots. A fresh checkout works independently of the original development account. A contributor needs repository write access to publish updates.
