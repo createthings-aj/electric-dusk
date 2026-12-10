@@ -218,7 +218,7 @@ function paintStatus() {
   $('#vote-status').textContent =
     room.phase === 'gathering' ? waiting :
     room.phase === 'voting' ? 'Vote for a map! ' + Math.max(0, Math.ceil(((room.voteEndsAt ?? 0) - Date.now()) / 1000)) + ' s left' :
-    mapById(room.map!).name + ' wins the vote! Online matches are coming in the next update; for now you can play it against bots.'
+    mapById(room.map!).name + ' wins the vote!'
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
