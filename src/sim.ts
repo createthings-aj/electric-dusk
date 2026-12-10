@@ -153,6 +153,11 @@ export class Fighter {
   slideQueued = 0
   ledgeTime = 0
   jumpLock = 0
+  /** Who last hurt this fighter and when, so a map hazard can credit the knockout. */
+  lastHitBy = -1
+  lastHitAt = -99
+  /** The map event pass that last struck this fighter (one hit per train). */
+  struckBy = -1
   constructor(public id: number) { this.hp = this.maxHealth }
 }
 function facingTarget(attacker: Fighter, victim: Fighter) {
@@ -167,6 +172,8 @@ export class Match {
   hazards: Hazard[] = []
   pickups = supplies.map((p) => ({ ...p, wait: 0 }))
   events: Event[] = []
+  /** The map's set piece as the renderer and HUD draw it. */
+  mapState = { kind: map.event?.kind ?? '', active: false, warning: false, x: 0, z: 0, level: 0, pass: -1 }
   time = 0
   remaining: number
   ended = false
@@ -462,7 +469,7 @@ export class Match {
       }
       const onIce = a.ground && c.sprint && this.ice.some(tile => Math.abs(tile.p.y - a.p.y) < .26 && Math.hypot(tile.p.x - a.p.x, tile.p.z - a.p.z) < .72)
       if (onIce && speedBefore >= kit.sprint - .05) a.sprintBlend = 1
-      const speed = (onIce ? 1.16 : 1) * (kit.walk + (kit.sprint-kit.walk)*a.sprintBlend) * (a.slow > 0 ? 0.6 : 1) * (a.guard > 0 ? 0.76 : 1)
+      const speed = (onIce ? 1.16 : 1) * (kit.walk + (kit.sprint-kit.walk)*a.sprintBlend) * (a.slow > 0 ? 0.6 : 1) * (a.guard > 0 ? 0.76 : 1) * this.wade(a)
       const add = clamp(
         speed - (a.vel.x * direction.x + a.vel.z * direction.z),
         0,
@@ -620,6 +627,10 @@ export class Match {
     src.ultimate = Math.min(100, src.ultimate + Math.min(dst.hp,amount) * .32)
     const focused = dst.threat===src.id && dst.threatTime>0
     dst.hp = Math.max(0, dst.hp - amount)
+    if (src !== dst) {
+      dst.lastHitBy = src.id
+      dst.lastHitAt = this.time
+    }
     dst.threat = src.id
     dst.threatTime = 1.55
     if (dst.id !== this.player && dst.hp > 0 && dst.hp <= dst.maxHealth*.40 && (focused || dst.hp <= dst.maxHealth*.18) && src.hp>S[dst.id].basicDamage && this.time >= dst.breakawayUntil && dst.p.distanceToSquared(src.p) <= 9*9) {
@@ -1315,7 +1326,7 @@ export class Match {
       }
       if (a.ccClock === 0) a.cc = 0
       a.energy = Math.min(R.energy, a.energy + dt * R.regen)
-      const c = a.id === this.player ? input : this.bot(a, dt)
+      const c = a.id === this.player ? input : map.event ? this.avoidMap(a, this.bot(a, dt)) : this.bot(a, dt)
       this.move(a, c, dt)
       this.actions(a, c)
       this.castStep(a, dt)
@@ -1371,6 +1382,95 @@ export class Match {
         }
         this.damage(this.fighters[h.owner], a, 6, v(), 0, 'Cinders', 3, h.p)
       }
+    if (map.event) this.mapEvent(dt)
     if (this.remaining <= 0) this.ended = true
+  }
+  /** Bots clear the tracks when the train horn sounds. */
+  avoidMap(a: Fighter, c: Input) {
+    const e = map.event!, st = this.mapState
+    if (e.kind !== 'express' || !(st.warning || st.active) || a.p.y > 2.4 || Math.abs(a.p.z - e.z) > e.half + 1.2) return c
+    const side = Math.sign(a.p.z - e.z) || 1,
+      f = axis(a.yaw)
+    return { ...c, z: side * f.z, x: side * f.x, sprint: true }
+  }
+  /** Speed multiplier for a fighter standing in floodwater (1 everywhere else). */
+  wade(a: Fighter) {
+    const e = map.event
+    if (!e || e.kind !== 'tide' || !this.mapState.active || a.p.y > this.mapState.level + 0.05) return 1
+    if (!e.zones.some((r) => Math.abs(a.p.x - r.x) < r.w / 2 && Math.abs(a.p.z - r.z) < r.d / 2)) return 1
+    return a.id === 1 ? 1.22 : 0.7
+  }
+  /** Damage from the map itself. A rival who hit the victim in the last 4 s gets the knockout. */
+  hazard(dst: Fighter, amount: number, push: Vec, kind: string) {
+    if (dst.hp <= 0 || this.ended) return
+    const by = dst.lastHitBy >= 0 && this.time - dst.lastHitAt < 4 ? this.fighters[dst.lastHitBy] : null
+    if (by) {
+      const safe = dst.safe, dash = dst.dash, guard = dst.guard
+      dst.safe = dst.dash = dst.guard = 0
+      this.damage(by, dst, amount, push, 0, kind, -1, dst.p)
+      dst.safe = safe
+      dst.dash = dash
+      dst.guard = guard
+      return
+    }
+    dst.hp = Math.max(0, dst.hp - amount)
+    dst.vel.add(push)
+    if (push.y > 0.7) dst.ground = false
+    dst.flash = 0.15
+    this.emit('hit', dst.id, dst.id, kind, dst.p)
+    if (dst.hp <= 0) {
+      dst.dead = R.respawn
+      dst.deaths++
+      dst.cast = null
+      dst.guard = dst.ride = 0
+      this.emit('frag', dst.id, dst.id, kind, dst.p)
+    }
+  }
+  mapEvent(dt: number) {
+    const e = map.event!, st = this.mapState
+    if (e.kind === 'express') {
+      const k = Math.floor((this.time + e.warn - e.first) / e.period)
+      if (k < 0) return
+      const start = e.first + k * e.period,
+        reach = bounds.x + 12
+      const warning = this.time < start
+      if (warning && !st.warning) this.emit('trainWarn', -1)
+      st.warning = warning
+      st.active = !warning && this.time < start + e.pass
+      st.z = e.z
+      if (!st.active) return
+      if (st.pass !== k) this.emit('train', -1)
+      st.pass = k
+      st.x = -reach + ((this.time - start) / e.pass) * 2 * reach
+      for (const a of this.fighters) {
+        if (a.hp <= 0 || a.struckBy === k || Math.abs(a.p.z - e.z) > e.half || a.p.y > 2.4 || Math.abs(a.p.x - st.x) > 6.2) continue
+        a.struckBy = k
+        const side = Math.sign(a.p.z - e.z) || 1
+        this.hazard(a, e.damage, v(9, 7.5, side * 10), 'Express')
+      }
+    } else if (e.kind === 'tide') {
+      const t = this.time - e.first
+      const phase = t < 0 ? -1 : t % e.period
+      const active = phase >= 0 && phase < e.rise
+      if (active && !st.active) this.emit('tide', -1)
+      st.active = active
+      // The water swells in over 1.5 s and drains over 1.5 s.
+      const swell = active ? Math.min(1, phase / 1.5, (e.rise - phase) / 1.5) : 0
+      st.level = e.depth * Math.max(0, swell)
+    } else if (e.kind === 'spotlight') {
+      const window = e.windows.find(([from, to]) => this.remaining <= from && this.remaining > to)
+      const active = !!window
+      if (active && !st.active) this.emit('spotlight', -1)
+      st.active = active
+      if (!active) return
+      const t = this.time * 0.23
+      st.x = Math.sin(t * 1.3) * e.path.x
+      st.z = Math.sin(t * 2.1 + 1) * e.path.z
+      for (const a of this.fighters)
+        if (a.hp > 0 && Math.hypot(a.p.x - st.x, a.p.z - st.z) < e.radius) {
+          a.ultimate = Math.min(100, a.ultimate + dt * 6)
+          a.energy = Math.min(R.energy, a.energy + dt * R.regen)
+        }
+    }
   }
 }

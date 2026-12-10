@@ -1,5 +1,5 @@
 import { bounds, solids, supplies } from './level'
-import { pads } from './district'
+import { pads } from './level'
 import type { Fighter } from './sim'
 
 // Draw the site plan from the same solids that stop the player. North is -Z.

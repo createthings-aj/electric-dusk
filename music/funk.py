@@ -45,12 +45,12 @@ SONGS = {
     ),
     'turbo_groove': dict(
         title='Turbo Groove', tempo=150, root=46, swing=0.52, breaks=True, melody=False,  # the owner wanted the break, bass and chords only  # B♭
-        prog=[(1, 0, [3, 7, 10, 14]), (1, 5, [4, 7, 10, 14]), (1, 8, [4, 7, 11]), (1, 10, [4, 7, 10, 13])],  # B♭m9 E♭9 G♭ A♭7♭9
-        bridge=[(2, 3, [3, 7, 10]), (2, 10, [4, 7, 10, 13])],
-        bass=[(0, 0, 1, 120), (1, 0, 1, 70), (3, 12, 1, 112), (5, 10, 1, 96), (6, 0, 1, 106), (8, 12, 1, 114),
-              (9, 7, 1, 92), (11, 5, 1, 98), (12, 3, 1, 100), (13, 0, 1, 72), (14, 12, 1, 118)],
-        stab=[0, 3, 8, 11, 14], stab_len=1,
-        keys_patch='fm_rock', horn_patch='synth_brass_bright', lead_patch=None,
+        # Darker and plainer, at the owner's request: no slap octaves or jazz extensions.
+        prog=[(2, 0, [3, 7, 10]), (1, 8, [4, 7, 11]), (1, 10, [2, 7])],  # B♭m7 (2 bars) · G♭maj7 · A♭sus2
+        bridge=[(2, 8, [4, 7, 11]), (2, 5, [3, 7, 10])],  # G♭maj7 · Fm7
+        bass=[(0, 0, 3, 120), (3, 0, 1, 92), (6, -2, 2, 106), (8, 0, 3, 114), (11, 7, 1, 90), (12, 3, 2, 102), (14, -2, 2, 100)],
+        stab=[0, 10], stab_len=4,
+        keys_patch='prophet_vs', horn_patch='synth_brass_bright', lead_patch=None,
         hook=[(0, 0, 12, 1), (0, 1, 15, 1), (0, 2, 17, 2), (0, 4, 20, 2), (0, 6, 17, 1), (0, 7, 20, 3), (0, 10, 22, 2),
               (0, 12, 24, 4), (1, 0, 22, 2), (1, 2, 20, 2), (1, 4, 17, 2), (1, 6, 15, 2), (1, 8, 12, 8)],
     ),
@@ -126,7 +126,7 @@ def write(key):
                     break
                 name = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][(root + off) % 12]
                 q = {(3, 7, 10, 14): 'm9', (4, 7, 10, 14): '9', (4, 7, 11, 14): 'maj9', (3, 7, 10): 'm7', (4, 7, 11): 'maj7',
-                     (4, 7, 10): '7', (4, 7, 10, 13): '7b9'}[tuple(tones)]
+                     (4, 7, 10): '7', (4, 7, 10, 13): '7b9', (2, 7): 'sus2'}[tuple(tones)]
                 song.harmony(start[ident] + b, 1, name + q)
                 b += length
 
