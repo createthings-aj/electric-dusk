@@ -100,6 +100,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
       corrections: { host: ch, guest: cg },
       errors: { host: host.logs.filter((l) => !/WebGL|GPU|AudioContext/.test(l)), guest: guest.logs.filter((l) => !/WebGL|GPU|AudioContext/.test(l)) },
     }, null, 1))
+    const shots = path.join(__dirname, 'out/shots/shots'); fs.mkdirSync(shots, { recursive: true })
+    await host.page.screenshot({ path: path.join(shots, `net-host-chromium-lag${lag}.jpg`), quality: 85 })
+    await guest.page.screenshot({ path: path.join(shots, `net-guest-webkit-lag${lag}.jpg`), quality: 85 })
     await host.browser.close(); await guest.browser.close()
   } finally { stop() }
 })().catch((e) => { console.error(e); process.exit(1) })
