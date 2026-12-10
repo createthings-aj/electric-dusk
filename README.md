@@ -13,6 +13,8 @@ Pick Air, Water, Earth, or Fire and fight three bots in Transit Court. Reach eig
 
 Use WASD to move, Shift to sprint, Space to jump, and C to slide. Left-click or press K for a quick elemental attack. Hold to repeat. Right-click or tap J for your signature. Q guards, E activates mobility, and R spends a full Surge meter. Open **Controls & settings** in fighter select for the full controls.
 
+To learn a fighter, select an element and choose **Learn [element] movement**. Practice walks through movement, sprinting and jumping, that element's E mobility, quick attack, signature, and guard in the arena without rivals or a countdown. Finish to start a match, or return to fighter select to try another element.
+
 ## Run locally
 
 With Node.js 22 and npm installed, run the following from the repository root.

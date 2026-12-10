@@ -23,7 +23,9 @@ The owner liked the final cel-shaded roster in the full seed-30 match. Keep the 
 
 The latest feedback concerned a crowded pause menu and delayed attacks. Left-click or K now starts the quick elemental attack on the next simulation tick when available. Holding repeats it. Right-click or J triggers the signature. A ready player signature starts just before the authored release frame, with 45 ms of startup sampled at 90 Hz. Opponents keep the authored windup so players can see and counter them. The animation, effects, and collision still advance on the same cast clock. A 150 ms tap buffer covers presses just before attacks become available. Earth needs ground contact for its quick attack.
 
-Pause puts Resume first. Controls and Settings expand independently; the controls show a movement tip for the selected fighter. HP, energy, Surge, attack names and recovery remain visible during play. The next useful playtest is a first-time player trying a quick attack, a signature, a guard and a wall escape without opening the guide. The owner's hands-on assessment of this control pass is pending.
+Fighter select now offers **Learn [element] movement** for all four elements. This opens a rival-free, untimed practice session in the real arena with six prompted steps: move, sprint and jump, use the fighter's E ability, quick attack, signature, and guard. The E prompt explains Air's ride, Water's ice lane, Earth's vault, or Fire's dash and how each connects to walls and corners. Earth's quick attack prompt asks the player to land after vaulting. A completion panel can start a match or return to fighter select. Practice uses the same controls and physics as the match.
+
+Pause puts Resume first. Controls and Settings expand independently; the controls show a movement tip for the selected fighter. HP, energy, Surge, attack names and recovery remain visible during play. The next useful playtest is a first-time player learning each element and then entering a match. The owner's hands-on assessment of this tutorial and control pass is pending.
 
 ## Where to work
 

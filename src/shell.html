@@ -699,6 +699,18 @@
         .attack-line small {grid-column:2}
         .attack-line kbd {font-size:10px}
       }
+      #tutorial-start {width:100%;margin-top:9px;border:1px solid var(--el);background:#252c3b;text-align:left;color:var(--paper)}
+      #tutorial-start:hover {background:#3a4354}
+      #tutorial-start::after {content:'  →';color:var(--el)}
+      #hud.practice .leader,#hud.practice .matchbar,#hud.practice .feed,#hud.practice .mini-board {display:none!important}
+      .tutorial-card {position:absolute;top:20px;left:2%;width:min(350px,42vw);background:#171c29f2;border-top:5px solid var(--el);padding:14px 17px 15px;box-shadow:4px 4px 0 #d34a68}
+      .tutorial-card small {display:block;color:var(--el);font:700 11px monospace;letter-spacing:.12em;text-transform:uppercase}
+      .tutorial-card strong {display:block;margin:5px 0;font:italic 800 29px/1 'Barlow Condensed',Arial,sans-serif;text-transform:uppercase}
+      .tutorial-card p {margin:6px 0 10px;line-height:1.4;color:#f1f2ee}
+      #tutorial-status {display:block;min-height:1.1em;color:var(--el);font:700 12px monospace}
+      #tutorial-summary {line-height:1.45;color:#e6e9e9}
+      @media(max-width:600px){.tutorial-card{width:min(350px,90vw);top:72px}.tutorial-card strong{font-size:24px}.tutorial-card p{font-size:13px}}
+      @media(max-height:650px){.tutorial-card{top:7px;padding:8px 11px}.tutorial-card strong{font-size:22px}.tutorial-card p{margin:4px 0}}
     </style>
   </head>
   <body>
@@ -725,6 +737,7 @@
           >
         </div>
         <button class="primary" id="start" disabled>Loading fighters…</button>
+        <button class="secondary" id="tutorial-start" disabled>Learn Air movement</button>
         <div class="under"><span>WASD to move · Click to attack</span> <button class="link" id="guide">Controls &amp; settings</button></div>
       </section>
       <div class="fighter-id">
@@ -733,6 +746,12 @@
     </div>
     <div id="hud" hidden>
       <div class="hurt"></div>
+      <div id="tutorial" class="tutorial-card" role="status" aria-live="polite" hidden>
+        <small>Element practice · <span id="tutorial-progress">1 / 6</span></small>
+        <strong id="tutorial-title">Move</strong>
+        <p id="tutorial-instruction"></p>
+        <span id="tutorial-status"></span>
+      </div>
       <div class="leader">YOU <span id="myscore">0</span> / 8</div>
       <div class="matchbar"><span id="zone">TRANSIT COURT</span><b id="timer">3:00</b></div>
       <div class="feed"></div>
@@ -778,6 +797,7 @@
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <h2 id="panel-title"></h2>
         <div id="result"></div>
+        <p id="tutorial-summary" hidden></p>
         <div class="buttons">
           <button class="primary" id="continue">Resume match</button>
           <button class="primary" id="again">Play again</button>

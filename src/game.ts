@@ -20,7 +20,7 @@ const lobby = $('#lobby'),
   panel = $('#panel'),
   view = new ArenaView(),
   canvas = renderer.domElement
-let state: 'lobby' | 'live' | 'paused' | 'result' | 'help' = 'lobby',
+let state: 'lobby' | 'live' | 'paused' | 'result' | 'help' | 'tutorialDone' = 'lobby',
   selection = 0,
   match: Match,
   loaded = false,
@@ -35,6 +35,13 @@ let hitUntil = 0,
   note = '',
   pointerWasLocked = false,
   dragLook = false
+let tutorial: { step: number; startX: number; startZ: number; completedAt: number } | null = null
+const tutorialHints = [
+  'Press E to ride the air. Steer with WASD. Hold Space to float, or spring off a wall.',
+  'Press E on the ground to carve an ice lane. Steer into a corner to bank through it.',
+  'Press E while grounded to vault upward. Q can raise a wall that you can turn into a ramp.',
+  'Press E to dash. Aim toward a wall and tap Space on contact to kick away.',
+]
 let settings = {
   low: false,
   waterStyle: 'roster' as 'cel'|'ink'|'voxel'|'roster',
@@ -67,6 +74,7 @@ function choose(i: number) {
   $('#kit-weight').textContent = kit.weight + ' · ' + kit.health + ' HP · ' + kit.sprint.toFixed(1) + ' m/s sprint'
   $('#kit-tip').textContent = ['Ride walls and change direction in the air.', 'Carve ice around corners and pull rivals closer.', 'Raise cover and vault over it.', 'Chain dashes and kick off walls.'][i]
   $('#guide-kit').textContent = kit.tip + ' Your guard counters ' + styles[kit.beats].name + '.'
+  $('#tutorial-start').textContent = 'Learn ' + s.name + ' movement'
   Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
@@ -166,6 +174,9 @@ function notice(msg: string, seconds = 1.2) {
 }
 function enter() {
   if (!loaded) return
+  tutorial = null
+  hud.classList.remove('practice')
+  $('#tutorial').hidden = true
   armAudio()
   match = new Match(
     selection,
@@ -193,16 +204,74 @@ function enter() {
   lock()
   paintHUD()
 }
+function startTutorial() {
+  if (!loaded) return
+  enter()
+  tutorial = { step: 0, startX: match.me.p.x, startZ: match.me.p.z, completedAt: -1 }
+  match.bot = () => empty()
+  for (const opponent of match.fighters) if (opponent !== match.me) {
+    opponent.hp = 0
+    opponent.dead = Infinity
+  }
+  hud.classList.add('practice')
+  $('#tutorial').hidden = false
+  paintTutorial()
+}
+function paintTutorial() {
+  if (!tutorial) return
+  const step = tutorial.step
+  const titles = ['Move', 'Sprint and jump', styles[selection].mobility, 'Elemental attack', styles[selection].move, styles[selection].guard]
+  const descriptions = [
+    'Move with WASD. Look around with the mouse or arrow keys.',
+    'Hold Shift to sprint, then press Space to jump. You can steer in the air.',
+    tutorialHints[selection],
+    (selection === 2 ? 'Land, then left-click' : 'Left-click') + ' to use ' + styles[selection].basic + '. Hold for repeated attacks.',
+    'Right-click to use ' + styles[selection].move + '.',
+    'Press Q to defend. Turn toward an incoming attack when fighting.',
+  ]
+  $('#tutorial-progress').textContent = (step + 1) + ' / ' + titles.length
+  $('#tutorial-title').textContent = titles[step]
+  $('#tutorial-instruction').textContent = descriptions[step]
+  $('#tutorial-status').textContent = tutorial.completedAt < 0 ? '' : 'Done'
+}
+function advanceTutorial(c: ReturnType<typeof empty>) {
+  if (!tutorial) return
+  if (tutorial.completedAt >= 0) {
+    if (match.time - tutorial.completedAt < 0.55) return
+    if (++tutorial.step === 6) {
+      showPanel('tutorialDone')
+      return
+    }
+    tutorial.completedAt = -1
+    paintTutorial()
+    return
+  }
+  const a = match.me
+  const events = match.events.filter(e => e.who === selection)
+  const event = (type: string) => events.some(e => e.type === type)
+  const done = tutorial.step === 0 ? Math.hypot(a.p.x - tutorial.startX, a.p.z - tutorial.startZ) > 2
+    : tutorial.step === 1 ? c.sprint && event('jump')
+    : tutorial.step === 2 ? events.some(e => e.type === 'mobility' && e.text !== 'Dodge' && e.text !== 'Dismount')
+    : tutorial.step === 3 ? event('technique')
+    : tutorial.step === 4 ? event('release')
+    : event('guard')
+  if (done) {
+    tutorial.completedAt = match.time
+    paintTutorial()
+  }
+}
 function stopPointer() {
   if (document.pointerLockElement) document.exitPointerLock()
   resetInput()
 }
-function showPanel(which: 'help' | 'paused' | 'result') {
+function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
   state = which
   stopPointer()
   acc = 0
   panel.hidden = false
-  $('#help').hidden = which === 'result'
+  $('#help').hidden = which === 'result' || which === 'tutorialDone'
+  $('#tutorial-summary').hidden = which !== 'tutorialDone'
+  if (which === 'tutorialDone') $('#tutorial-summary').textContent = styles[selection].name + ': ' + tutorialHints[selection]
   for (const item of panel.querySelectorAll('details')) item.open = false
   lobby.inert = true
   hud.inert = true
@@ -210,14 +279,19 @@ function showPanel(which: 'help' | 'paused' | 'result') {
   $('#again').hidden = which !== 'result'
   $('#restart').hidden = which !== 'paused'
   $('#back').hidden = which === 'help'
-  $('#continue').textContent = which === 'help' ? 'Back to fighter select' : 'Resume match'
-  $('#panel-title').textContent =
-    which === 'help' ? 'Controls & settings' : which === 'paused' ? 'Match paused' : outcome()
+  $('#continue').textContent = which === 'help' ? 'Back to fighter select' : which === 'tutorialDone' ? 'Start match' : 'Resume match'
+  $('#panel-title').textContent = which === 'help' ? 'Controls & settings'
+    : which === 'paused' ? (tutorial ? 'Practice paused' : 'Match paused')
+    : which === 'tutorialDone' ? styles[selection].name + ' ready for battle' : outcome()
   $('#result').innerHTML = which === 'result' ? board() : ''
   const c = which === 'result' ? $('#again') : $('#continue')
   c.focus()
 }
 function resume() {
+  if (state === 'tutorialDone') {
+    enter()
+    return
+  }
   if (state === 'help') {
     state = 'lobby'
     panel.hidden = true
@@ -237,6 +311,7 @@ function resume() {
 }
 function toLobby() {
   state = 'lobby'
+  tutorial = null
   stopPointer()
   panel.hidden = hud.hidden = true
   lobby.hidden = false
@@ -266,10 +341,11 @@ function outcome() {
   return w.length > 1 ? 'Time · Draw' : w[0].id === selection ? 'You win' : styles[w[0].id].name + ' wins'
 }
 $('#start').onclick = enter
+$('#tutorial-start').onclick = startTutorial
 $('#guide').onclick = () => showPanel('help')
 $('#continue').onclick = resume
 $('#again').onclick = enter
-$('#restart').onclick = enter
+$('#restart').onclick = () => tutorial ? startTutorial() : enter()
 $('#back').onclick = toLobby
 function look(dx: number, dy: number) {
   match.me.yaw -= dx * 0.0023 * settings.sens
@@ -488,9 +564,15 @@ function frame(now: number) {
   if (state === 'live') {
     acc += dt
     while (acc >= rules.step && !match.ended) {
-      match.tick(input())
+      const controls = input()
+      match.tick(controls)
+      if (tutorial) {
+        match.remaining = rules.seconds
+        advanceTutorial(controls)
+      }
       handleEvents()
       acc -= rules.step
+      if (state !== 'live') break
     }
     $('.reticle').classList.toggle('fired', match.time < attackFlashUntil)
     view.render(match, match.time, dt, Math.min(1, acc / rules.step))
@@ -515,6 +597,7 @@ view
     const start = $<HTMLButtonElement>('#start')
     start.disabled = false
     start.textContent = 'Enter Transit Court  →'
+    $<HTMLButtonElement>('#tutorial-start').disabled = false
     requestAnimationFrame(frame)
   })
   .catch((err) => {
