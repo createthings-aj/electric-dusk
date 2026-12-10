@@ -11,6 +11,7 @@ import { maps } from '../src/maps'
 import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
 import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
 import { diff, patch, roundDerived } from '../src/net/delta'
+import { AdaptiveQuality } from '../src/adaptiveQuality'
 import fixture from './release-anchors.json'
 import golden from './golden-replay.json'
 import { createHash } from 'node:crypto'
@@ -1097,5 +1098,33 @@ check('golden replay: bot matches on every map match the approved build tick for
   }
   if (process.env.GOLDEN_WRITE) writeFileSync(process.env.GOLDEN_WRITE, JSON.stringify(out, null, 2) + '\n')
   else assert.deepEqual(out, golden)
+})
+check('adaptive resolution drops when drawing is slow, undoes a step that does not help, and climbs back', () => {
+  // Cost model: frame time = fixed + pixels * scale^2, never faster than the display's 16.7 ms.
+  const run = (q: AdaptiveQuality, fixed: number, pixels: number, ms: number, calm = true) => {
+    // Browsers hand out frames in whole display intervals.
+    for (let t = 0; t < ms; ) { const f = Math.ceil((fixed + pixels * q.scale ** 2) / 16.67) * 16.67; q.frame(f, calm); t += f }
+  }
+  const gpu = new AdaptiveQuality()
+  run(gpu, 4, 10, 20_000)
+  assert.equal(gpu.level, 0, 'a machine with room to spare stays sharp')
+  run(gpu, 4, 22, 20_000)
+  assert.ok(gpu.level >= 1 && 4 + 22 * gpu.scale ** 2 <= 16.67, 'slow drawing settles at a level that fits the display: ' + gpu.level)
+  const settled = gpu.level
+  run(gpu, 4, 22, 120_000)
+  assert.equal(gpu.level, settled, 'and stays there instead of bouncing')
+  run(gpu, 4, 8, 200_000)
+  assert.equal(gpu.level, 0, 'climbs back once drawing is cheap again')
+  const cpu = new AdaptiveQuality()
+  run(cpu, 26, 2, 30_000)
+  assert.equal(cpu.level, 0, 'slowness that resolution cannot fix leaves resolution alone')
+  const fight = new AdaptiveQuality()
+  run(fight, 4, 22, 20_000, false)
+  assert.equal(fight.level, 0, 'no change mid-fight while it holds 30 fps')
+  run(fight, 4, 60, 6_000, false)
+  assert.ok(fight.level >= 1, 'but very slow frames change it anyway')
+  const hitch = new AdaptiveQuality()
+  for (let k = 0; k < 2000; k++) hitch.frame(k % 120 ? 16.7 : 300, true)
+  assert.equal(hitch.level, 0, 'single long hitches are ignored')
 })
 console.log(passed + ' checks passed')

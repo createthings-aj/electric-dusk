@@ -6,6 +6,7 @@ import { createCourtMap } from './courtMap'
 import { useMap, signalWorks, map as activeMap } from './level'
 import { mapById } from './maps'
 import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnline, backToRoom, playerId } from './online'
+import { AdaptiveQuality } from './adaptiveQuality'
 import { applyMatch, packInput, unpackInput } from './net/snapshot'
 import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
 import anchorData from './net/anchors.json'
@@ -921,9 +922,30 @@ function paintHUD() {
     drawMap(a, match.pickups)
   }
 }
+// Adaptive resolution while playing (src/adaptiveQuality.ts).
+const quality = new AdaptiveQuality()
+quality.onChange = (scale) => { view.renderScale = scale; view.resize() }
+let lastHp = 0, lastHurt = -1e9, wasLive = false
+// Testing only: ?slowgpu=N adds N ms of work per frame scaled by drawn pixels; ?slowcpu=N adds N ms flat.
+const slowTest = (() => { const q = new URLSearchParams(location.search); return { gpu: Number(q.get('slowgpu')) || 0, cpu: Number(q.get('slowcpu')) || 0 } })()
+if (new URLSearchParams(location.search).has('qualitytest'))
+  Object.assign(window as unknown as Record<string, unknown>, { riftQuality: () => ({ ...quality.state(), ratio: renderer.getPixelRatio() }), riftSlow: slowTest })
 function frame(now: number) {
-  const dt = Math.min(0.12, Math.max(0, (now - prev) / 1000))
+  const raw = now - prev
+  const dt = Math.min(0.12, Math.max(0, raw / 1000))
   prev = now
+  if (state === 'live' && loaded) {
+    if (!wasLive) quality.settle()
+    const me = match.me
+    if (me.hp < lastHp) lastHurt = now
+    lastHp = me.hp
+    quality.frame(raw, me.hp > 0 && !me.cast && now - lastHurt > 2000)
+  }
+  wasLive = state === 'live' && loaded
+  if (slowTest.gpu || slowTest.cpu) {
+    const until = performance.now() + slowTest.cpu + slowTest.gpu * view.renderScale ** 2
+    while (performance.now() < until) { /* busy */ }
+  }
   total += dt
   if (loaded && (state === 'lobby' || state === 'help')) view.preview(selection, total)
   // Online the fight carries on while the menu is open.

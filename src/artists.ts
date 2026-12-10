@@ -298,6 +298,8 @@ export class ArenaView {
   /** Online only: where each fighter was drawn minus where a server correction put it. Drawing adds it and it
    * eases out over 150 ms or more, so corrections glide instead of jumping. The sim never sees it. */
   drawOffsets = [vec(), vec(), vec(), vec()]
+  /** Adaptive resolution (src/adaptiveQuality.ts): multiplies the pixel ratio. */
+  renderScale = 1
   private glideFrom = [vec(), vec(), vec(), vec()]
   private glideAge = [1, 1, 1, 1]
   private glideTime = [0.15, 0.15, 0.15, 0.15]
@@ -390,7 +392,7 @@ export class ArenaView {
   }
   resize() {
     effectsQuality.low = this.low
-    renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.83 : 1.35))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.83 : 1.35) * this.renderScale)
     renderer.setSize(innerWidth, innerHeight, false)
     outlineView.value = renderer.domElement.height
     camera.aspect = innerWidth / innerHeight

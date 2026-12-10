@@ -253,3 +253,12 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Not changed, by decision: Earth's cornrows and the refined faces (approved head baseline). That keeps Earth at 21.5k and Water at 26.7k, over the 20k target.
 - Checks: every audit sheet (close-ups, detail, distance, combat, clips, motion) in Chromium and WebKit, culled vs unculled: identical except 5 pixels where a buried Fire hair surface's ink sliver no longer shows. Distance sheet: 4-14 m identical, 22 m differs in 19 faint pixels. npm test 75, poses unchanged, real matches clean.
 
+## 3.4 Adaptive resolution (2026-12-10, deployed)
+- src/adaptiveQuality.ts (pure logic, unit-checked in npm test) multiplies the pixel ratio by 1 / 0.85 / 0.72 / 0.6. Budget: about 55 fps, or 80% of the display rate if that is slower (display rate read from the fastest frames, capped at 57 Hz).
+- Down: over a quarter of frames long in 2 s. If frames are not 8% faster, keep stepping; if even 0.6 does not help, the cause is not resolution (busy CPU, 30 fps power cap): go back and wait 30 s, doubling to 4 min.
+- Up: after 10 s with almost no long frames; a climb that fails doubles the wait (to 80 s), so it settles.
+- Only changes in calm moments (alive, not casting, not hit in 2 s) unless worse than 30 fps. The first 3 s after play starts or resumes are not judged.
+- Online and offline alike; the lobby preview is not affected. The Low effects setting still applies its own lower base (0.83).
+- Test hooks: `?qualitytest` exposes `riftQuality()`; `?slowgpu=N` / `?slowcpu=N` add artificial frame cost.
+- Checked with tools/audit/quality.cjs in Chromium and WebKit: normal match stays at full; slow drawing settles at 0.85; slow CPU returns to full after probing. npm test 76, poses unchanged. Sim untouched.
+

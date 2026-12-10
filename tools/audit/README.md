@@ -18,3 +18,4 @@ Scripts that film and measure the real game for `docs/audit/AUDIT-PLAN.md`. They
 - `netsize.cjs`: snapshot bandwidth per map (whole, delta, deflated, and on the wire with permessage-deflate as the live server negotiates); checks every delta rebuilds its snapshot.
 - `net.cjs [lagMs] [seconds]`: two-browser online check (Chromium host, WebKit guest) against a local `wrangler dev`: snapshot and input message rates, whole vs delta, view agreement, console errors.
 - `visibility.cjs [webkit] [write]`: renders every fighter triangle in its own colour through the moves from 28 viewpoints and reports which never show; `write` regenerates `src/art/fighterCull.json` (needed after any sculpt change; the game warns in the console when a list is stale).
+- `quality.cjs [engine] [gpu ms] [cpu ms] [seconds]`: plays an offline match with frames made slow on purpose (`?slowgpu` scales with pixel count, `?slowcpu` is flat) and logs the adaptive resolution level each second.
