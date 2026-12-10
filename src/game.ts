@@ -2,7 +2,7 @@ import displayFont from './fonts/barlow-condensed-latin-800-italic.woff2'
 import { ArenaView } from './artists'
 import { Match, empty } from './sim'
 import { createCourtMap } from './courtMap'
-import { areaName } from './district'
+import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
 const displayFace = new FontFace('Barlow Condensed', 'url(' + displayFont + ')', {
@@ -36,22 +36,38 @@ let hitUntil = 0,
   pointerWasLocked = false,
   dragLook = false
 let tutorial: { step: number; startX: number; startZ: number; completedAt: number } | null = null
-const tutorialHints = [
-  'Press E to ride the air. Steer with WASD. Hold Space to float, or spring off a wall.',
-  'Press E on the ground to carve an ice lane. Steer into a corner to bank through it.',
-  'Press E while grounded to vault upward. Q can raise a wall that you can turn into a ramp.',
-  'Press E to dash. Aim toward a wall and tap Space on contact to kick away.',
+// Kid-readable fighter copy. Air and Earth are male; Water and Fire are female.
+const fighterTips = [
+  'He rides the wind and runs along walls.',
+  'She slides on ice and whips rivals in close.',
+  'He is big and tough. He builds walls and vaults over them.',
+  'She dashes super fast and kicks off walls.',
 ]
+const powerHints = [
+  'Ride the wind! Hold Space to float.',
+  'Make an ice slide on the ground. Steer with WASD.',
+  'Spring high into the air from the ground.',
+  'Dash forward! You get two dashes in a row.',
+]
+const shieldHints = [
+  'Block attacks that come at you.',
+  'Block attacks that come at you.',
+  'Raise a wall! Press E right next to it to turn it into a ramp.',
+  'Block attacks that come at you.',
+]
+const cheers = ['Nice!', 'Great!', 'Awesome!', 'You got it!', 'Super!']
 let settings = {
   low: false,
-  waterStyle: 'roster' as 'cel'|'ink'|'voxel'|'roster',
   motion: matchMedia('(prefers-reduced-motion:reduce)').matches,
   sound: true,
   sens: 1,
+  level: 0,
 }
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('electric-dusk-settings') || '{}'))
 } catch {}
+if (!(settings.sens >= 0.5 && settings.sens <= 2)) settings.sens = 1
+if (![0, 1, 2].includes(settings.level)) settings.level = 0
 const keys = new Set<string>(),
   buttons = new Set<number>(),
   pressed = new Set<string>()
@@ -60,7 +76,8 @@ for (const [i, s] of styles.entries()) {
   const button = document.createElement('button')
   button.className = 'pick'
   button.style.setProperty('--swatch', s.color)
-  button.innerHTML = '<b>' + s.name + '</b><small>' + s.move + '</small>'
+  button.innerHTML = elementIcons[i] + '<b>' + s.name + '</b>'
+  button.setAttribute('aria-label', s.name)
   button.onclick = () => choose(i)
   choices.append(button)
 }
@@ -68,16 +85,75 @@ function choose(i: number) {
   selection = i
   const s = styles[i]
   document.documentElement.style.setProperty('--el', s.color)
-  $('#preview-style').textContent = s.name
   $('#preview-move').textContent = s.move
   const kit = kits[i]
-  $('#kit-weight').textContent = kit.weight + ' · ' + kit.health + ' HP · ' + kit.sprint.toFixed(1) + ' m/s sprint'
-  $('#kit-tip').textContent = ['Ride walls and change direction in the air.', 'Carve ice around corners and pull rivals closer.', 'Raise cover and vault over it.', 'Chain dashes and kick off walls.'][i]
-  $('#guide-kit').textContent = kit.tip + ' Your guard counters ' + styles[kit.beats].name + '.'
-  $('#tutorial-start').textContent = 'Learn ' + s.name + ' movement'
+  const speed = Math.max(1, Math.min(5, Math.round(1 + (kit.sprint - 9) / 0.85)))
+  const tough = ({ Featherweight: 2, Lightweight: 3, Cruiser: 3, Heavyweight: 5 } as Record<string, number>)[kit.weight] ?? 3
+  const pips = (n: number) => Array.from({ length: 5 }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('')
+  $('#stat-speed').innerHTML = pips(speed)
+  $('#stat-tough').innerHTML = pips(tough)
+  $('#kit-tip').textContent = fighterTips[i]
+  $('#guide-kit').textContent = s.name + ' tip: ' + kit.tip + ' Your shield is extra strong against ' + styles[kit.beats].name + '.'
+  $('#tutorial-start').innerHTML = icons.practice + 'Practice as ' + s.name
   Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
+const levels = Array.from(document.querySelectorAll<HTMLButtonElement>('.level'))
+function setLevel(n: number) {
+  settings.level = n
+  levels.forEach((b, k) => b.setAttribute('aria-pressed', String(k === n)))
+}
+levels.forEach((b, k) => (b.onclick = () => { setLevel(k); saveSettings() }))
+setLevel(settings.level)
+const control = (keys: string[], label: string) =>
+  '<div class="control"><span class="keys">' + keys.map(keycap).join('') + '</span>' + label + '</div>'
+$('#controls-main').innerHTML = [
+  control(['W', 'A', 'S', 'D'], 'Move'),
+  control(['Mouse'], 'Look'),
+  control(['Shift'], 'Run'),
+  control(['Space'], 'Jump'),
+  control(['LMB'], 'Attack'),
+  control(['RMB'], 'Super move'),
+  control(['E'], 'Power move'),
+  control(['Q'], 'Shield'),
+  control(['R'], 'Surge (when full)'),
+  control(['Tab'], 'Map & scores'),
+].join('')
+$('#controls-more').innerHTML = [
+  control(['C'], 'Slide'),
+  control(['V'], 'Dodge'),
+  control(['F'], 'Punch combo'),
+  control(['K'], 'Attack (keys)'),
+  control(['J'], 'Super (keys)'),
+  control(['Esc'], 'Pause'),
+].join('')
+type Slot = { el: HTMLElement; cd: HTMLElement; peak: number }
+const slotDefs: [string, string, string, string][] = [
+  ['quick', icons.attack, 'LMB', 'Attack'],
+  ['super', icons.super, 'RMB', 'Super'],
+  ['power', icons.power, 'E', 'Power'],
+  ['shield', icons.shield, 'Q', 'Shield'],
+  ['surge', icons.surge, 'R', 'Surge'],
+]
+$('#abilities').innerHTML = slotDefs
+  .map(([id, icon, key, label]) =>
+    '<div class="slot" id="slot-' + id + '"><div class="face">' + icon +
+    '<span class="cd"></span>' + (id === 'power' ? '<span class="charges"><i></i><i></i></span>' : '') +
+    '</div><span class="cap">' + keycap(key) + '</span><span class="label">' + label + '</span></div>')
+  .join('')
+const slots: Record<string, Slot> = {}
+for (const [id] of slotDefs) {
+  const el = $('#slot-' + id)
+  slots[id] = { el, cd: el.querySelector<HTMLElement>('.cd')!, peak: 0 }
+}
+function setSlot(id: string, cd: number, off: boolean, badge = '') {
+  const s = slots[id]
+  if (cd <= 0.05) s.peak = 0
+  else if (cd > s.peak) s.peak = cd
+  s.el.style.setProperty('--p', s.peak ? String(cd / s.peak) : '0')
+  s.el.classList.toggle('off', off)
+  s.cd.textContent = cd > 0.05 ? (cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1)) : off ? badge : ''
+}
 for (const name of ['low', 'motion', 'sound'] as const) {
   const box = $<HTMLInputElement>('#' + name)
   box.checked = settings[name]
@@ -85,13 +161,6 @@ for (const name of ['low', 'motion', 'sound'] as const) {
     settings[name] = box.checked
     applySettings()
   }
-}
-const waterStyle = $<HTMLSelectElement>('#water-style')
-if (!['cel','ink','voxel','roster'].includes(settings.waterStyle)) settings.waterStyle='voxel'
-waterStyle.value=settings.waterStyle
-waterStyle.onchange=()=>{
-  settings.waterStyle=waterStyle.value as typeof settings.waterStyle
-  applySettings()
 }
 const sens = $<HTMLInputElement>('#sens')
 sens.value = String(settings.sens)
@@ -101,9 +170,13 @@ sens.oninput = () => {
 }
 function applySettings() {
   view.reduced = settings.motion
-  view.setArtwork(settings.waterStyle)
+  // The approved cel-shaded roster is the only artwork offered to players.
+  view.setArtwork('roster')
   view.low = settings.low
   view.resize()
+  saveSettings()
+}
+function saveSettings() {
   try {
     localStorage.setItem('electric-dusk-settings', JSON.stringify(settings))
   } catch {}
@@ -162,14 +235,16 @@ function lock() {
     const p = canvas.requestPointerLock?.()
     if (p && 'catch' in p)
       p.catch(() => {
-        if (state === 'live') notice('Drag to aim · arrow keys also look', 2.5)
+        if (state === 'live') notice('Click and drag to look around', 2.5)
       })
   } catch {
-    notice('Drag to aim · arrow keys also look', 2.5)
+    notice('Click and drag to look around', 2.5)
   }
 }
-function notice(msg: string, seconds = 1.2) {
+let noteBig = false
+function notice(msg: string, seconds = 1.2, big = false) {
   note = msg
+  noteBig = big
   noteUntil = (match?.time || 0) + seconds
 }
 function enter() {
@@ -180,7 +255,7 @@ function enter() {
   armAudio()
   match = new Match(
     selection,
-    Number($<HTMLSelectElement>('#difficulty').selectedIndex),
+    settings.level,
     view.rigs.map((r) => r.anchor.clone()),
     rules.seconds,
     rules.limit,
@@ -191,11 +266,9 @@ function enter() {
   state = 'live'
   panel.hidden = lobby.hidden = true
   hud.hidden = false
-  $('#kitname').textContent = styles[selection].move
-  $('#hud-fighter').textContent = styles[selection].name.toUpperCase()
-  $('#hp-max').textContent = String(match.me.maxHealth)
-  $('#tech-name').textContent = styles[selection].basic
   $('.feed').replaceChildren()
+  $('#cheer').hidden = true
+  for (const id in slots) slots[id].peak = 0
   noteUntil = hitUntil = hurtUntil = 0
   resetInput()
   prev = performance.now()
@@ -220,24 +293,37 @@ function startTutorial() {
 function paintTutorial() {
   if (!tutorial) return
   const step = tutorial.step
-  const titles = ['Move', 'Sprint and jump', styles[selection].mobility, 'Elemental attack', styles[selection].move, styles[selection].guard]
-  const descriptions = [
-    'Move with WASD. Look around with the mouse or arrow keys.',
-    'Hold Shift to sprint, then press Space to jump. You can steer in the air.',
-    tutorialHints[selection],
-    (selection === 2 ? 'Land, then left-click' : 'Left-click') + ' to use ' + styles[selection].basic + '. Hold for repeated attacks.',
-    'Right-click to use ' + styles[selection].move + '.',
-    'Press Q to defend. Turn toward an incoming attack when fighting.',
+  const s = styles[selection]
+  const lessons: [string, string[], string][] = [
+    ['Move', ['W', 'A', 'S', 'D'], 'Walk around. Move the mouse to look.'],
+    ['Run and jump', ['Shift', '+', 'Space'], 'Hold Shift to run, then jump!'],
+    ['Power move · ' + s.mobility, ['E'], powerHints[selection]],
+    ['Attack · ' + s.basic, ['LMB'], selection === 2 ? 'Land on the ground, then click to attack.' : 'Click to attack. Hold to keep attacking!'],
+    ['Super · ' + s.move, ['RMB'], 'Right-click for your super move. It uses energy.'],
+    ['Shield · ' + s.guard, ['Q'], shieldHints[selection]],
   ]
-  $('#tutorial-progress').textContent = (step + 1) + ' / ' + titles.length
-  $('#tutorial-title').textContent = titles[step]
-  $('#tutorial-instruction').textContent = descriptions[step]
-  $('#tutorial-status').textContent = tutorial.completedAt < 0 ? '' : 'Done'
+  const [title, keys, text] = lessons[step]
+  $('#tutorial-progress').innerHTML = lessons
+    .map((_, k) => '<i class="' + (k < step || (k === step && tutorial!.completedAt >= 0) ? 'done' : k === step ? 'now' : '') + '"></i>')
+    .join('')
+  $('#tutorial-title').textContent = title
+  $('#tutorial-keys').innerHTML = keys.map(keycap).join('')
+  $('#tutorial-instruction').textContent = text
+}
+function cheer() {
+  const el = $('#cheer')
+  el.textContent = cheers[Math.floor(Math.random() * cheers.length)]
+  el.hidden = true
+  void el.offsetWidth
+  el.hidden = false
+  tone(660, 0.12, 'triangle', 0.06, 990)
+  setTimeout(() => tone(880, 0.16, 'triangle', 0.05, 1320), 110)
 }
 function advanceTutorial(c: ReturnType<typeof empty>) {
   if (!tutorial) return
   if (tutorial.completedAt >= 0) {
-    if (match.time - tutorial.completedAt < 0.55) return
+    if (match.time - tutorial.completedAt < 0.9) return
+    $('#cheer').hidden = true
     if (++tutorial.step === 6) {
       showPanel('tutorialDone')
       return
@@ -258,6 +344,7 @@ function advanceTutorial(c: ReturnType<typeof empty>) {
   if (done) {
     tutorial.completedAt = match.time
     paintTutorial()
+    cheer()
   }
 }
 function stopPointer() {
@@ -271,19 +358,21 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
   panel.hidden = false
   $('#help').hidden = which === 'result' || which === 'tutorialDone'
   $('#tutorial-summary').hidden = which !== 'tutorialDone'
-  if (which === 'tutorialDone') $('#tutorial-summary').textContent = styles[selection].name + ': ' + tutorialHints[selection]
-  for (const item of panel.querySelectorAll('details')) item.open = false
+  if (which === 'tutorialDone')
+    $('#tutorial-summary').innerHTML = 'Hit rivals to fill your <b>Surge</b> meter. When it glows, press ' + keycap('R') + ' for a free super move!'
+  $('#cheer').hidden = true
+  panel.querySelectorAll('details').forEach((item) => (item.open = false))
   lobby.inert = true
   hud.inert = true
   $('#continue').hidden = which === 'result'
   $('#again').hidden = which !== 'result'
   $('#restart').hidden = which !== 'paused'
-  $('#restart').textContent = tutorial ? 'Restart practice' : 'Restart match'
+  $('#restart').textContent = 'Restart'
   $('#back').hidden = which === 'help'
-  $('#continue').textContent = which === 'help' ? 'Back to fighter select' : which === 'tutorialDone' ? 'Start match' : tutorial ? 'Resume practice' : 'Resume match'
-  $('#panel-title').textContent = which === 'help' ? 'Controls & settings'
-    : which === 'paused' ? (tutorial ? 'Practice paused' : 'Match paused')
-    : which === 'tutorialDone' ? styles[selection].name + ' ready for battle' : outcome()
+  $('#continue').textContent = which === 'help' ? 'Back' : which === 'tutorialDone' ? 'Play!' : 'Resume'
+  $('#panel-title').textContent = which === 'help' ? 'How to play'
+    : which === 'paused' ? 'Paused'
+    : which === 'tutorialDone' ? styles[selection].name + ' is ready!' : outcome()
   $('#result').innerHTML = which === 'result' ? board() : ''
   const c = which === 'result' ? $('#again') : $('#continue')
   c.focus()
@@ -327,9 +416,10 @@ function board() {
       (a) =>
         '<div class="score-line ' +
         (a.id === selection ? 'me' : '') +
-        '"><span>' +
+        '" style="--swatch:' + styles[a.id].color + '"><span>' +
+        elementIcons[a.id] +
         styles[a.id].name +
-        (a.id === selection ? ' · You' : '') +
+        (a.id === selection ? ' (you)' : '') +
         '</span><b>' +
         a.score +
         ' KO</b></div>',
@@ -339,7 +429,7 @@ function board() {
 function outcome() {
   const max = Math.max(...match.fighters.map((a) => a.score)),
     w = match.fighters.filter((a) => a.score === max)
-  return w.length > 1 ? 'Time · Draw' : w[0].id === selection ? 'You win' : styles[w[0].id].name + ' wins'
+  return w.length > 1 ? "It's a tie!" : w[0].id === selection ? 'You win!' : styles[w[0].id].name + ' wins!'
 }
 $('#start').onclick = enter
 $('#tutorial-start').onclick = startTutorial
@@ -449,15 +539,15 @@ function handleEvents() {
       attackFlashUntil = match.time + .11
     }
     if (e.type === 'frag') {
-      const msg = styles[e.who].name + ' › ' + styles[e.other!].name + '   /   ' + e.text
-      feed.unshift({ s: msg, until: match.time + 4 })
-      feed.splice(4)
+      const tag = (id: number) => '<span style="color:' + styles[id].color + '">' + styles[id].name + '</span>'
+      feed.unshift({ s: tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4 })
+      feed.splice(3)
       if (own) {
-        notice('Knockout · ' + styles[e.other!].name)
+        notice('KO! ' + styles[e.other!].name, 1.4, true)
         tone(620, 0.16, 'sine', 0.065, 970)
       }
     } else if (e.type === 'ultimate' && near) {
-      notice(styles[e.who].name + ' · Surge')
+      notice(own ? 'Surge!' : styles[e.who].name + ' used Surge!', 1.2, own)
       tone(165,.35,'triangle',own ? .085 : .055 * level,740,pan)
     } else if (e.type === 'hit') {
       if (own) {
@@ -480,13 +570,14 @@ function handleEvents() {
     } else if (e.type === 'technique' && near) {
       tone([520, 285, 94, 154][e.who], [0.16, 0.20, 0.24, 0.23][e.who], 'triangle', own ? 0.04 : 0.03 * level, [230, 560, 42, 64][e.who], pan)
     } else if (e.type === 'counter' && near) {
-      if (own || e.other === selection) notice(styles[e.who].name + ' · ' + e.text, 0.9)
+      if (own) notice('Counter!', 0.9)
+      else if (e.other === selection) notice('Countered!', 0.9)
       tone(420, 0.14, 'triangle', own ? 0.06 : 0.035 * level, 840, pan)
     } else if (e.type === 'block' && own) {
-      notice(e.text || 'Guard')
+      notice('Blocked!')
       tone(530, 0.11)
     } else if (e.type === 'pickup' && own) {
-      notice(e.text === 'charge' ? 'Overcharge · faster quick attacks' : e.text === 'health' ? '+35 health' : '+45 energy')
+      notice(e.text === 'charge' ? 'Fast attacks!' : e.text === 'health' ? '+35 health' : '+45 energy')
       tone(470, 0.14, 'sine', 0.04, 740)
     } else if (e.type === 'mobility' && own) {
       notice(e.text || 'Dodge', 0.65)
@@ -504,48 +595,41 @@ function handleEvents() {
   }
   match.events.length = 0
 }
+const hpFill = $('.gauge i'), hpText = $('#hp'), vitals = $('.vitals'), energyFill = $('#energy-fill')
 function paintHUD() {
   const a = match.me,
     s = styles[selection],
     left = Math.ceil(match.remaining)
   $('#timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
-  $('#zone').textContent = areaName(a.p.x, a.p.y, a.p.z)
   $('#myscore').textContent = String(a.score)
-  $('#hp').textContent = String(Math.ceil(a.hp))
-  $('.gauge i').style.width = 100 * a.hp / a.maxHealth + '%'
-  const low = a.hp > 0 && a.hp/a.maxHealth <= .3
-  $('.vitals').classList.toggle('low',low)
-  $('#condition').textContent = low ? 'LOW HEALTH' : 'HEALTH'
+  hpText.textContent = String(Math.max(0, Math.ceil(a.hp)))
+  hpFill.style.width = Math.max(0, 100 * a.hp / a.maxHealth) + '%'
+  vitals.classList.toggle('low', a.hp > 0 && a.hp / a.maxHealth <= 0.3)
+  energyFill.style.width = Math.max(0, Math.min(100, a.energy / rules.energy * 100)) + '%'
+  const alive = a.hp > 0
+  // Ability slots: dim when unavailable, sweep while cooling down.
+  setSlot('quick', a.shotCD, alive && selection === 2 && !a.ground, 'Land')
+  slots.quick.el.classList.toggle('boost', a.charge > 0)
+  setSlot('super', a.signatureCD, alive && a.signatureCD <= 0.05 && a.energy < s.energy, 'Energy')
+  slots.super.el.classList.toggle('active', !!a.cast && !a.cast.surge)
+  slots.surge.el.classList.toggle('active', !!a.cast?.surge)
+  const powerOff = a.energy < 13 || (selection === 3 && a.flareCharges <= 0) || (selection === 2 && !a.ground)
+  setSlot('power', a.mobilityCD, alive && a.mobilityCD <= 0.05 && powerOff, selection === 2 && !a.ground ? 'Land' : 'Energy')
+  const charges = slots.power.el.querySelector<HTMLElement>('.charges')!
+  charges.hidden = selection !== 3
+  if (selection === 3) charges.querySelectorAll('i').forEach((pip, k) => pip.classList.toggle('on', k < a.flareCharges))
+  setSlot('shield', a.guardCD, alive && a.guardCD <= 0.05 && a.energy < rules.guardCost, 'Energy')
   const ult = Math.floor(a.ultimate)
-  $('#ult-state').textContent = a.cast?.surge ? 'ACTIVE' : ult >= 100 ? (a.cast ? 'HELD' : 'READY') : ult + '%'
-  $('.charge-panel').classList.toggle('ready',ult>=100)
-  $('.charge-panel').classList.toggle('coil',a.charge>0)
-  $('.ult-track i').style.width = ult + '%'
-  $('.ult-track').setAttribute('aria-valuenow',String(ult))
-  $('#coil-state').textContent = a.charge > 0 ? 'COIL · ' + a.charge.toFixed(1) + 's' : ''
-  $('#energy').textContent = String(Math.floor(a.energy))
-  $('#ready').textContent =
-    a.hp <= 0
-      ? 'RESPAWNING'
-      : a.cast && a.cast.age < s.release
-        ? 'STRIKING'
-        : a.signatureCD > 0
-          ? 'Ready in ' + a.signatureCD.toFixed(1) + ' s'
-          : a.energy < s.energy
-            ? 'Needs energy'
-            : 'Ready'
-  const guard = a.guardCD > .05 ? 'Guard ' + a.guardCD.toFixed(1) + 's' : 'Guard'
-  const move = selection === 3 ? 'Move ' + a.flareCharges + '/2'
-    : a.mobilityCD > .05 ? 'Move ' + a.mobilityCD.toFixed(1) + 's' : 'Move'
-  $('#kitcool').textContent = 'Q ' + guard + '   ·   E ' + move
-  $('#quick-state').textContent = selection === 2 && !a.ground ? 'Land to attack'
-    : a.shotCD > .05 ? a.shotCD.toFixed(1) + 's' : ''
+  slots.surge.el.style.setProperty('--p', String(ult / 100))
+  slots.surge.el.classList.toggle('ready', ult >= 100)
+  slots.surge.el.title = 'Surge ' + ult + '%'
   const mid = $('.mid')
-  mid.hidden = a.hp > 0 && match.time > noteUntil
-  mid.textContent = a.hp <= 0 ? 'Return to court · ' + Math.max(0, a.dead).toFixed(1) + ' s' : note
+  mid.hidden = alive && match.time > noteUntil
+  mid.classList.toggle('big', alive && noteBig)
+  mid.textContent = !alive ? 'Back in ' + Math.max(0, a.dead).toFixed(1) : note
   $('.reticle').classList.toggle('hit', match.time < hitUntil)
   const bearing = $('#bearing')
-  bearing.hidden = !hurtUntil || a.hp <= 0 || match.time > hurtUntil + 0.38
+  bearing.hidden = !hurtUntil || !alive || match.time > hurtUntil + 0.38
   if (!bearing.hidden) bearing.style.transform = 'translate(-50%,-50%) rotate(' + (a.yaw - hitFrom) + 'rad)'
   $('.hurt').style.opacity = !settings.motion && match.time < hurtUntil ? '.55' : '0'
   const items = feed.filter((x) => x.until > match.time)
@@ -597,12 +681,12 @@ view
     applySettings()
     const start = $<HTMLButtonElement>('#start')
     start.disabled = false
-    start.textContent = 'Enter Transit Court  →'
+    start.textContent = 'Play!'
     $<HTMLButtonElement>('#tutorial-start').disabled = false
     requestAnimationFrame(frame)
   })
   .catch((err) => {
-    $('#start').textContent = 'Unable to load WebGL arena'
+    $('#start').textContent = 'The arena could not load'
     $('.rules').textContent = String(err?.message || err)
     console.error(err)
   })

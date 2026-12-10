@@ -11,9 +11,9 @@ Pick Air, Water, Earth, or Fire and fight three bots in Transit Court. Reach eig
 | Earth | Fault Stomp | Wall ramp |
 | Fire | Cinder Punch | Wall kick |
 
-Use WASD to move, Shift to sprint, Space to jump, and C to slide. Left-click or press K for a quick elemental attack. Hold to repeat. Right-click or tap J for your signature. Q guards, E activates mobility, and R spends a full Surge meter. Open **Controls & settings** in fighter select for the full controls.
+Use WASD to move, Shift to sprint, Space to jump, and C to slide. Left-click or press K for a quick elemental attack. Hold to repeat. Right-click or tap J for your signature. Q guards, E activates mobility, and R spends a full Surge meter. Open the gear button in fighter select (or pause with Esc) for the full controls and settings.
 
-To learn a fighter, select an element and choose **Learn [element] movement**. Practice walks through movement, sprinting and jumping, that element's E mobility, quick attack, signature, and guard in the arena without rivals or a countdown. Finish to start a match, or return to fighter select to try another element.
+To learn a fighter, pick an element and choose **Practice as [element]**. Practice shows one big prompt at a time with the keys to press: move, run and jump, the E power move, attack, super move, and shield, in the arena without rivals or a countdown. Each step cheers when you complete it. Finish to start a match, or return to fighter select to try another element. Rivals can be set to Easy, Normal or Hard; Easy is the default.
 
 ## Run locally
 

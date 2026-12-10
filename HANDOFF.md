@@ -4,9 +4,16 @@
 
 ## Current checkpoint · December 9, 2026 (Pacific time)
 
-The latest validated game code is commit `236f92c55aec00b5825a2fb05b58715fc6e7de1f`. [Deployment run 48447128797](https://github.com/createthings-aj/electric-dusk/actions/runs/48447128797) passed and the public page displays the tutorial entry. All 58 simulation checks passed. Local browser checks completed the six interactive practice steps for each of Air, Water, Earth, and Fire in Chromium and Safari/WebKit, including practice pause labels and starting a real match. Firefox testing is excluded at the owner's request.
+The owner asked to remove redundant information and make the game more stylized and intuitive so kids can play. This pass changed only the interface in `src/shell.html`, `src/game.ts`, `src/startup.ts` and the new `src/icons.ts`. Fighters, signatures, the simulation and arena movement are unchanged; all 58 simulation checks pass.
 
-The owner has not yet reviewed the new tutorials by playing them. First action on the other account: open the public game, select each fighter, use **Learn [element] movement**, and gather the owner's feedback on whether movement and combat feel clear. The interactive lessons explain the wall ride, ice lane, vault, and dash, but the more advanced wall/corner moves are described rather than required for completion. The separate Sites-hosted version is older; use the GitHub Pages link above for review.
+- **Fighter select:** element tiles with icons, Speed and Toughness pips, one plain sentence per fighter, Easy / Normal / Hard rival buttons (Easy is the default and is remembered), a big **Play!** button and **Practice as [element]**. The duplicate title bar, stat line and control strip are gone; controls and settings sit behind a gear button. Air and Earth are male; Water and Fire are female (the owner confirmed this), and the fighter copy uses he/she accordingly.
+- **HUD:** a score-and-timer pill, a heart health bar with an energy bar, and five ability slots (Attack, Super, Power, Shield, Surge) with key badges, cooldown sweeps, an "Energy" or "Land" reason when unavailable, Fire's two dash pips, and a Surge slot that fills and glows. The zone name and attack-name text were removed from the HUD.
+- **Practice:** a centered coach card with progress dots, keycaps for the step and one short sentence, plus a "Nice!"-style cheer and chime on each completed step. Earth's shield step teaches the wall-to-ramp trick.
+- **Panels:** Pause has Resume, Restart and Pick fighter, with a keycap control grid, **More moves** and **Settings**. The fighter-artwork selector was removed and the approved cel-shaded roster is always used.
+
+Validated: Playwright Chromium and WebKit completed all six practice steps for each fighter, a real match (HUD slots, super, map and scores), pause/resume, a 1280 × 620 viewport and the WebGL-unavailable message, with no console errors. Firefox remains excluded.
+
+An audit on the same day found gameplay issues that were not changed in this pass and await the owner's decision: Earth's ramp fold and ramps under ceilings can trap fighters for seconds; bots can hug walls when their stuck recovery is overridden; Earth's signature can be cast in mid-air; Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
 
 ## Start here
 
@@ -29,15 +36,15 @@ The owner liked the final cel-shaded roster in the full seed-30 match. Keep the 
 
 The latest feedback concerned a crowded pause menu and delayed attacks. Left-click or K now starts the quick elemental attack on the next simulation tick when available. Holding repeats it. Right-click or J triggers the signature. A ready player signature starts just before the authored release frame, with 45 ms of startup sampled at 90 Hz. Opponents keep the authored windup so players can see and counter them. The animation, effects, and collision still advance on the same cast clock. A 150 ms tap buffer covers presses just before attacks become available. Earth needs ground contact for its quick attack.
 
-Fighter select now offers **Learn [element] movement** for all four elements. This opens a rival-free, untimed practice session in the real arena with six prompted steps: move, sprint and jump, use the fighter's E ability, quick attack, signature, and guard. The E prompt explains Air's ride, Water's ice lane, Earth's vault, or Fire's dash and how each connects to walls and corners. Earth's quick attack prompt asks the player to land after vaulting. A completion panel can start a match or return to fighter select. Practice uses the same controls and physics as the match.
+Fighter select offers **Practice as [element]** for all four elements. This opens a rival-free, untimed practice session in the real arena with six prompted steps: move, sprint and jump, use the fighter's E ability, quick attack, signature, and guard. The E prompt explains Air's ride, Water's ice lane, Earth's vault, or Fire's dash and how each connects to walls and corners. Earth's quick attack prompt asks the player to land after vaulting. A completion panel can start a match or return to fighter select. Practice uses the same controls and physics as the match.
 
-Pause puts Resume first. Controls and Settings expand independently; the controls show a movement tip for the selected fighter. HP, energy, Surge, attack names and recovery remain visible during play. The next useful playtest is a first-time player learning each element and then entering a match. The owner's hands-on assessment of this tutorial and control pass is pending.
+Pause puts Resume first, then Restart and Pick fighter; More moves and Settings expand independently, and More moves shows a tip for the selected fighter. Health, energy, Surge and every ability's cooldown stay visible during play as icon slots. The next useful playtest is a first-time player learning each element and then entering a match. The owner's hands-on assessment of this tutorial and control pass is pending.
 
 ## Where to work
 
 | Concern | Files |
 | --- | --- |
-| Mouse/keyboard input, pause, settings and HUD | `src/game.ts`, `src/shell.html` |
+| Mouse/keyboard input, pause, settings and HUD | `src/game.ts`, `src/shell.html`, `src/icons.ts` |
 | Attack timing, movement, bot decisions and hit detection | `src/tuning.ts`, `src/sim.ts`, `src/techniques.ts` |
 | Masks, hair, skins and animation | `src/celHeads.ts`, `src/celRoster.ts`, `src/celWater.ts`, `src/artists.ts` |
 | Map layout and navigation | `src/district.ts`, `src/level.ts`, `src/navigation.ts` |

@@ -4,13 +4,13 @@ import('./game').catch((error: unknown) => {
   const status = document.querySelector<HTMLElement>('.rules')!
   status.setAttribute('role', 'alert')
   status.textContent = graphicsUnavailable
-    ? 'This game needs WebGL 2. Turn on graphics acceleration in your browser and restart it, or try another desktop browser.'
+    ? 'This game needs 3D graphics (WebGL 2). Ask a grown-up to turn on graphics acceleration in the browser settings, or try another browser on a computer.'
     : 'The arena could not start. Reload this page to try again.'
-  for (const selector of ['.fighters', '.kit-brief', '.config', '.under', '.fighter-id']) {
+  for (const selector of ['.fighters', '.kit-brief', '.config', '.fighter-id', '#tutorial-start']) {
     document.querySelector<HTMLElement>(selector)!.style.display = 'none'
   }
   const retry = document.querySelector<HTMLButtonElement>('#start')!
-  retry.textContent = 'Reload game'
+  retry.textContent = 'Try again'
   retry.disabled = false
   retry.onclick = () => location.reload()
   console.error(error)
