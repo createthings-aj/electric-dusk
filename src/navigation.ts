@@ -11,9 +11,19 @@ let stride = 0,
   builtFor: unknown = null
 const index = (x: number, z: number) => (z + bounds.z) * stride + x + bounds.x
 const coords = (i: number) => [(i % stride) - bounds.x, Math.floor(i / stride) - bounds.z]
+// Each map's grid is kept, so a server running rooms on different maps switches between them cheaply.
+const grids = new Map<unknown, { stride: number; rows: number; cells: number; open: Uint8Array; fields: Map<number, Int16Array> }>()
 function build() {
   if (builtFor === map) return
+  if (builtFor) grids.set(builtFor, { stride, rows, cells, open, fields: new Map(fields) })
   builtFor = map
+  const kept = grids.get(map)
+  if (kept) {
+    ;({ stride, rows, cells, open } = kept)
+    fields.clear()
+    for (const [k, f] of kept.fields) fields.set(k, f)
+    return
+  }
   stride = 2 * bounds.x + 1
   rows = 2 * bounds.z + 1
   cells = stride * rows

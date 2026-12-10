@@ -9,9 +9,13 @@ export type MapId = (typeof MAP_IDS)[number]
 export const VOTE_SECONDS = 15
 /** A quick-match room starts its vote by itself once this many players are in. */
 export const QUICK_MIN_PLAYERS = 2
+/** Seconds between the vote result and the fight starting. */
+export const COUNTDOWN_SECONDS = 4
+/** The server sends a snapshot every this many sim ticks (90 per second). */
+export const SNAPSHOT_TICKS = 5
 
 export type Seat = { id: string; name: string; fighter: number; vote: MapId | null; host: boolean }
-export type Phase = 'gathering' | 'voting' | 'chosen'
+export type Phase = 'gathering' | 'voting' | 'chosen' | 'playing'
 export type RoomState = {
   code: string
   quick: boolean
@@ -21,7 +25,14 @@ export type RoomState = {
   voteEndsAt: number | null
   map: MapId | null
   seed: number | null
+  /** Epoch ms when the fight starts, while phase is 'chosen'. */
+  startsAt: number | null
 }
+
+/** One player's controls for one sim tick: [seq, x, z, buttons, yaw, pitch] (see src/net/snapshot.ts). */
+export type NetInput = [number, number, number, number, number, number]
+export type Slot = { id: string; name: string; fighter: number }
+export type NetEvent = { type: string; who: number; other?: number; text?: string; p?: { x: number; y: number; z: number } }
 
 export type ClientMsg =
   | { t: 'hello'; id: string; name: string; fighter: number }
@@ -30,10 +41,17 @@ export type ClientMsg =
   /** Host only: start the vote (private rooms), or back to the room after a map is chosen. */
   | { t: 'start' }
   | { t: 'again' }
+  /** Inputs for the next sim ticks, oldest first. */
+  | { t: 'in'; i: NetInput[] }
 
 export type ServerMsg =
   | { t: 'state'; state: RoomState; you: string }
   | { t: 'error'; reason: 'full' | 'bad-room' | 'bad-message' }
+  /** The fight begins (or is rejoined): everyone builds the same Match from map and seed. */
+  | { t: 'start'; map: MapId; seed: number; slots: Slot[] }
+  /** k: server tick; a: the last of your inputs it has used; s: the whole match (encodeMatch); e: events since the last one. */
+  | { t: 'snap'; k: number; a: number; s: Record<string, unknown>; e: NetEvent[] }
+  | { t: 'end' }
 
 // Room codes avoid letters and digits that are easy to mix up (I/1, O/0).
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

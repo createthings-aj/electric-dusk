@@ -9,6 +9,7 @@ import { groundWaypoint } from '../src/navigation'
 import { segmentBox, spawns, supplies, solids, contains, useMap, signalWorks } from '../src/level'
 import { maps } from '../src/maps'
 import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
+import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
 import fixture from './release-anchors.json'
 
 // Sampled at the approved clip release frames by the live Three.js rig loader.
@@ -979,5 +980,65 @@ check('online lobby: vote map list matches the maps, tally and names behave', ()
   assert.equal(cleanName('x'.repeat(40)).length, 16)
   for (let i = 0; i < 50; i++) assert(isCode(makeCode()))
   assert(!isCode('RIOT7') && !isCode('raz47') && isCode('RAZ47'))
+})
+check('online: a snapshot reloads a running match exactly, on every map', () => {
+  for (const def of maps) {
+    useMap(def)
+    try {
+      // Player -1 on the server: every seat is a bot or a remote human.
+      const a = new Match(-1, 1, anchors, rules.seconds, rules.limit, 4242)
+      a.humans.add(2)
+      const press = (t: number) => {
+        const c = empty()
+        c.z = 1
+        c.x = Math.sin(t / 40)
+        c.quick = t % 30 < 3
+        c.signature = t % 200 === 50
+        c.jump = t % 90 === 10
+        return c
+      }
+      for (let t = 0; t < 900; t++) {
+        a.inputs[2] = press(t)
+        a.fighters[2].yaw += 0.01
+        a.tick(empty())
+      }
+      const wire = JSON.parse(JSON.stringify(encodeMatch(a)))
+      const b = new Match(2, 1, anchors, rules.seconds, rules.limit, 1)
+      applyMatch(b, wire)
+      const firstDiff = (x: any, y: any, path: string): string | null => {
+        if (JSON.stringify(x) === JSON.stringify(y)) return null
+        if (x && y && typeof x === 'object' && typeof y === 'object')
+          for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = firstDiff(x[k], y[k], path + '.' + k); if (d) return d }
+        return path + ': ' + JSON.stringify(x)?.slice(0, 120) + ' vs ' + JSON.stringify(y)?.slice(0, 120)
+      }
+      const d0 = firstDiff(encodeMatch(a), encodeMatch(b), '')
+      assert(!d0, def.name + ': snapshot reload ' + d0)
+      assert.deepEqual(encodeMatch(b), encodeMatch(a))
+      for (let t = 900; t < 1500; t++) {
+        a.inputs[2] = b.inputs[2] = press(t)
+        a.fighters[2].yaw += 0.01
+        b.fighters[2].yaw += 0.01
+        a.tick(empty())
+        b.tick(press(t)) // the client's own fighter takes its input directly
+        if (JSON.stringify(encodeMatch(b)) !== JSON.stringify(encodeMatch(a))) {
+          const A = encodeMatch(a) as Record<string, any>, B = encodeMatch(b) as Record<string, any>
+          const diff = Object.keys(A).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k]))
+          const fd = diff.includes('fighters') ? A.fighters.$a.flatMap((f: any, i: number) => Object.keys(f).filter((k) => k !== '$id' && JSON.stringify(f[k]) !== JSON.stringify(B.fighters.$a[i][k])).map((k) => i + '.' + k)) : []
+          assert.fail(def.name + ': diverged at tick ' + t + ' in ' + diff.join(',') + ' ' + fd.join(','))
+        }
+      }
+      assert.deepEqual(encodeMatch(b), encodeMatch(a))
+      assert(a.fighters.some((f) => f.score > 0 || f.deaths > 0) || a.forms.length > 0, 'the match did something')
+      const size = JSON.stringify(encodeMatch(a)).length
+      console.log('   ' + def.name + ': snapshot ' + (size / 1024).toFixed(1) + ' KB, scores ' + a.fighters.map((f) => f.score).join('-'))
+    } finally {
+      useMap(signalWorks)
+    }
+  }
+  const c = empty()
+  c.x = -0.5
+  c.guard = c.melee = true
+  const n = packInput(7, c, 1.25, -0.3)
+  assert.deepEqual(unpackInput(JSON.parse(JSON.stringify(n))), c)
 })
 console.log(passed + ' checks passed')

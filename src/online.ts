@@ -3,7 +3,7 @@
 import { maps, mapById } from './maps'
 import type { MapDef } from './maps/types'
 import { lobbyServer } from './net/config'
-import { isCode, votesFor, type ClientMsg, type MapId, type RoomState, type ServerMsg } from './net/protocol'
+import { isCode, votesFor, type ClientMsg, type MapId, type NetInput, type RoomState, type ServerMsg } from './net/protocol'
 import shotSignal from './maps/shots/signal-works.jpg'
 import shotDepot from './maps/shots/last-train-depot.jpg'
 import shotMarket from './maps/shots/monsoon-market.jpg'
@@ -16,6 +16,11 @@ const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySele
 
 export type OnlineHooks = {
   fighter: () => number
+  /** The room moved this player to another element (each is played by one person). */
+  setFighter: (i: number) => void
+  start: (msg: Extract<ServerMsg, { t: 'start' }>) => void
+  snapshot: (msg: Extract<ServerMsg, { t: 'snap' }>) => void
+  end: () => void
   colors: string[]
   names: string[]
   /** Start a match against bots on this map. */
@@ -65,7 +70,7 @@ let wanted: { code: string; quick: boolean } | undefined
 let retries = 0
 let ticker = 0
 
-const playerId = (() => {
+export const playerId = (() => {
   let id = localStorage.getItem('rift-riot-player')
   if (!id) {
     id = crypto.randomUUID()
@@ -134,6 +139,12 @@ function connect(code: string, quick: boolean) {
   }
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data) as ServerMsg
+    if (msg.t === 'snap') return hooks.snapshot(msg)
+    if (msg.t === 'start') {
+      $('#online').hidden = true
+      return hooks.start(msg)
+    }
+    if (msg.t === 'end') return hooks.end()
     if (msg.t === 'error') {
       if (msg.reason === 'full') {
         wanted = undefined
@@ -167,6 +178,7 @@ function showRoom() {
   $('#room-code').textContent = room.code
   $('#copy-link').hidden = room.quick
   const me = room.seats.find((s) => s.id === you)
+  if (me && room.phase !== 'playing') hooks.setFighter(me.fighter)
   // Seats: the players, then open seats that bots will fill.
   $('#seats').innerHTML = Array.from({ length: 4 }, (_, i) => {
     const s = room!.seats[i]
@@ -198,17 +210,9 @@ function showRoom() {
     actions.append(b)
   }
   if (room.phase === 'gathering' && host && !room.quick) button('Start the map vote', 'primary', () => send({ t: 'start' }))
-  if (room.phase === 'chosen') {
-    const chosen = room.map!
-    button('Play ' + mapById(chosen).name + ' vs bots', 'primary', () => {
-      leaveOnline()
-      hooks.playSolo(chosen)
-    })
-    if (host) button('Back to the room', 'secondary', () => send({ t: 'again' }))
-  }
   clearInterval(ticker)
   paintStatus()
-  if (room.phase === 'voting') ticker = window.setInterval(paintStatus, 250)
+  if (room.phase === 'voting' || room.phase === 'chosen') ticker = window.setInterval(paintStatus, 250)
 }
 
 function paintStatus() {
@@ -218,10 +222,21 @@ function paintStatus() {
   $('#vote-status').textContent =
     room.phase === 'gathering' ? waiting :
     room.phase === 'voting' ? 'Vote for a map! ' + Math.max(0, Math.ceil(((room.voteEndsAt ?? 0) - Date.now()) / 1000)) + ' s left' :
-    mapById(room.map!).name + ' wins the vote!'
+    room.phase === 'chosen' ? mapById(room.map!).name + ' wins the vote! Fight in ' + Math.max(0, Math.ceil(((room.startsAt ?? 0) - Date.now()) / 1000)) + ' s' :
+    'A fight is on. You will join the next one.'
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
+
+/** This tick's inputs for the fight in progress. */
+export function sendInputs(i: NetInput[]) {
+  send({ t: 'in', i })
+}
+/** After a fight: show the room again (still connected). */
+export function backToRoom() {
+  $('#online').hidden = false
+  showRoom()
+}
 
 /** The lobby's fighter pick changed: tell the room. */
 export function onlineFighter(i: number) {

@@ -2,14 +2,25 @@
 //   POST /api/quick         → { code } of an open quick-match room (made if none is open)
 //   POST /api/create        → { code } of a new private room
 //   GET  /api/room/:code    → WebSocket into that room (?quick=1 for quick-match rooms)
+//   anything else           → the game itself (static files built into dist/)
+// After the vote, the room runs the fight itself (src/sim.ts at 90 ticks a second) and streams snapshots.
 // The protocol lives in src/net/protocol.ts and is shared with the game.
 import { DurableObject } from 'cloudflare:workers'
+import { Vector3 } from 'three'
 import {
-  MAX_PLAYERS, QUICK_MIN_PLAYERS, VOTE_SECONDS, cleanName, isCode, isMap, makeCode, tally,
-  type ClientMsg, type MapId, type Phase, type RoomState, type Seat, type ServerMsg,
+  COUNTDOWN_SECONDS, MAX_PLAYERS, QUICK_MIN_PLAYERS, SNAPSHOT_TICKS, VOTE_SECONDS, cleanName, isCode, isMap, makeCode, tally,
+  type ClientMsg, type MapId, type NetEvent, type NetInput, type Phase, type RoomState, type Seat, type ServerMsg, type Slot,
 } from '../../src/net/protocol'
+import { Match, empty } from '../../src/sim'
+import { rules } from '../../src/tuning'
+import { useMap } from '../../src/level'
+import { mapById } from '../../src/maps'
+import type { MapDef } from '../../src/maps/types'
+import { encodeMatch, unpackInput } from '../../src/net/snapshot'
+import anchorData from '../../src/net/anchors.json'
 
 export interface Env {
+  ASSETS: Fetcher
   ROOMS: DurableObjectNamespace<Room>
   MATCHMAKER: DurableObjectNamespace<Matchmaker>
 }
@@ -31,21 +42,51 @@ export default {
       if (request.headers.get('upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426)
       return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(request)
     }
-    return json({ error: 'not found' }, 404)
+    if (url.pathname.startsWith('/api/')) return json({ error: 'not found' }, 404)
+    // www and the lobby subdomain send visitors to the main address; everything else is the game itself.
+    if (url.hostname !== 'riftriot.online' && !url.hostname.endsWith('localhost') && url.hostname !== '127.0.0.1')
+      return Response.redirect('https://riftriot.online' + url.pathname + url.search, 301)
+    return env.ASSETS.fetch(request)
   },
 }
 
-type Meta = { code: string; quick: boolean; phase: Phase; voteEndsAt: number | null; map: MapId | null; seed: number | null }
+type Meta = {
+  code: string; quick: boolean; phase: Phase; voteEndsAt: number | null; map: MapId | null; seed: number | null; startsAt: number | null
+}
 /** What each socket remembers about its player; survives hibernation. */
 type Attachment = { id: string; name: string; fighter: number; vote: MapId | null; joined: number } | null
 
+/** A fight in progress. Kept in memory only: the room stays awake while it runs. */
+type Game = {
+  match: Match
+  def: MapDef
+  slots: Slot[]
+  queues: Map<string, NetInput[]>
+  acks: Map<string, number>
+  events: NetEvent[]
+  tick: number
+  last: number
+  acc: number
+  timer: ReturnType<typeof setInterval>
+}
+const anchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
+const STEP_MS = rules.step * 1000
+
 export class Room extends DurableObject<Env> {
   private meta?: Meta
+  private game?: Game
+  private countdown?: ReturnType<typeof setTimeout>
 
   private async loadMeta(code?: string, quick = false): Promise<Meta> {
     this.meta ??= (await this.ctx.storage.get<Meta>('meta')) ?? undefined
     if (!this.meta && code) {
-      this.meta = { code, quick, phase: 'gathering', voteEndsAt: null, map: null, seed: null }
+      this.meta = { code, quick, phase: 'gathering', voteEndsAt: null, map: null, seed: null, startsAt: null }
+      await this.ctx.storage.put('meta', this.meta)
+    }
+    // A fight lives in memory; if the room was asleep or restarted, it is over.
+    if (this.meta && (this.meta.phase === 'playing' || this.meta.phase === 'chosen') && !this.game && !this.countdown) {
+      this.meta.phase = 'gathering'
+      this.meta.map = this.meta.seed = this.meta.startsAt = null
       await this.ctx.storage.put('meta', this.meta)
     }
     return this.meta!
@@ -76,12 +117,19 @@ export class Room extends DurableObject<Env> {
   private state(): RoomState {
     const m = this.meta!
     const seats: Seat[] = this.players().map(({ a }, i) => ({ id: a.id, name: a.name, fighter: a.fighter, vote: a.vote, host: i === 0 }))
-    return { code: m.code, quick: m.quick, phase: m.phase, seats, voteEndsAt: m.voteEndsAt, map: m.map, seed: m.seed }
+    return { code: m.code, quick: m.quick, phase: m.phase, seats, voteEndsAt: m.voteEndsAt, map: m.map, seed: m.seed, startsAt: m.startsAt }
   }
 
   private broadcast() {
     const state = this.state()
     for (const { ws, a } of this.players()) send(ws, { t: 'state', state, you: a.id })
+  }
+
+  /** Each element can be played by one person: a taken pick moves to the first free one. */
+  private freeFighter(id: string, want: number) {
+    const taken = new Set(this.players().filter((p) => p.a.id !== id).map((p) => p.a.fighter))
+    if (!taken.has(want)) return want
+    return [0, 1, 2, 3].find((f) => !taken.has(f)) ?? want
   }
 
   private async startVote() {
@@ -99,8 +147,95 @@ export class Room extends DurableObject<Env> {
     m.map = tally(this.players().map((p) => p.a))
     m.seed = Math.floor(Math.random() * 2 ** 31)
     m.voteEndsAt = null
+    m.startsAt = Date.now() + COUNTDOWN_SECONDS * 1000
     await this.saveMeta()
     await this.ctx.storage.deleteAlarm()
+    this.countdown = setTimeout(() => void this.beginMatch(), COUNTDOWN_SECONDS * 1000)
+  }
+
+  // ── The fight ──────────────────────────────────────────────────────────────
+  private async beginMatch() {
+    this.countdown = undefined
+    const m = this.meta!
+    const players = this.players()
+    if (m.phase !== 'chosen' || !players.length) return
+    const def = mapById(m.map!)
+    useMap(def)
+    const match = new Match(-1, 1, anchors, rules.seconds, rules.limit, m.seed!)
+    const slots: Slot[] = players.map((p) => ({ id: p.a.id, name: p.a.name, fighter: p.a.fighter }))
+    for (const s of slots) {
+      match.humans.add(s.fighter)
+      match.inputs[s.fighter] = empty()
+    }
+    this.game = { match, def, slots, queues: new Map(), acks: new Map(), events: [], tick: 0, last: Date.now(), acc: 0,
+      timer: setInterval(() => this.step(), 8) }
+    m.phase = 'playing'
+    m.startsAt = null
+    await this.saveMeta()
+    const start = JSON.stringify({ t: 'start', map: m.map!, seed: m.seed!, slots } satisfies ServerMsg)
+    for (const p of players) p.ws.send(start)
+    this.broadcast()
+  }
+
+  private step() {
+    const g = this.game
+    if (!g) return
+    const now = Date.now()
+    g.acc = Math.min(g.acc + now - g.last, STEP_MS * 12)
+    g.last = now
+    if (g.acc < STEP_MS) return
+    useMap(g.def)
+    const match = g.match
+    while (g.acc >= STEP_MS && !match.ended) {
+      g.acc -= STEP_MS
+      for (const s of g.slots) {
+        if (!match.humans.has(s.fighter)) continue
+        const q = g.queues.get(s.id)
+        // A client running ahead builds a queue; drop the backlog so its inputs stay fresh.
+        if (q && q.length > 10) q.splice(0, q.length - 3)
+        const n = q?.shift()
+        if (!n) continue // no new input: keep using the last one
+        match.inputs[s.fighter] = unpackInput(n)
+        const f = match.fighters[s.fighter]
+        if (Number.isFinite(n[4])) f.yaw = n[4]
+        if (Number.isFinite(n[5])) f.pitch = Math.max(-1.2, Math.min(1.2, n[5]))
+        g.acks.set(s.id, n[0])
+      }
+      match.tick(empty())
+      g.tick++
+      for (const e of match.events) g.events.push({ type: e.type, who: e.who, other: e.other, text: e.text, p: e.p && { x: e.p.x, y: e.p.y, z: e.p.z } })
+      match.events.length = 0
+      if (g.tick % SNAPSHOT_TICKS === 0 || match.ended) this.snapshot()
+    }
+    if (match.ended) void this.endMatch()
+  }
+
+  private snapshot() {
+    const g = this.game!
+    const body = JSON.stringify(encodeMatch(g.match)),
+      events = JSON.stringify(g.events)
+    g.events = []
+    for (const { ws, a } of this.players()) {
+      try {
+        ws.send('{"t":"snap","k":' + g.tick + ',"a":' + (g.acks.get(a.id) ?? 0) + ',"e":' + events + ',"s":' + body + '}')
+      } catch {}
+    }
+  }
+
+  private async endMatch() {
+    const g = this.game
+    if (!g) return
+    clearInterval(g.timer)
+    this.game = undefined
+    const m = this.meta!
+    m.phase = 'gathering'
+    m.map = m.seed = m.startsAt = null
+    await this.saveMeta()
+    for (const p of this.players()) {
+      send(p.ws, { t: 'end' })
+      p.ws.serializeAttachment({ ...p.a, vote: null })
+    }
+    await this.settle()
   }
 
   /** Rules that run after every change: quick rooms start voting by themselves, and the vote ends once all have voted. */
@@ -109,11 +244,22 @@ export class Room extends DurableObject<Env> {
     const players = this.players()
     if (m.phase === 'gathering' && m.quick && players.length >= QUICK_MIN_PLAYERS) await this.startVote()
     if (m.phase === 'voting' && players.length > 0 && players.every((p) => p.a.vote)) await this.closeVote()
-    if (m.phase === 'voting' && players.length === 0) {
+    if ((m.phase === 'voting' || m.phase === 'chosen') && players.length === 0) {
       m.phase = 'gathering'
-      m.voteEndsAt = null
+      m.voteEndsAt = m.startsAt = m.map = m.seed = null
+      clearTimeout(this.countdown)
+      this.countdown = undefined
       await this.saveMeta()
       await this.ctx.storage.deleteAlarm()
+    }
+    if (this.game) {
+      // People who left are replaced by bots; with nobody left, the fight stops.
+      const here = new Set(players.map((p) => p.a.id))
+      for (const s of this.game.slots) if (!here.has(s.id)) {
+        this.game.match.humans.delete(s.fighter)
+        this.game.match.inputs[s.fighter] = null
+      }
+      if (!players.length) await this.endMatch()
     }
     if (m.quick) await this.report(players.length)
     this.broadcast()
@@ -125,7 +271,6 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    await this.loadMeta()
     let msg: ClientMsg
     try {
       msg = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw))
@@ -133,6 +278,15 @@ export class Room extends DurableObject<Env> {
       return send(ws, { t: 'error', reason: 'bad-message' })
     }
     const mine = ws.deserializeAttachment() as Attachment
+    // Inputs are the hot path: queue them and return without touching storage.
+    if (msg.t === 'in') {
+      if (!mine || !this.game || !Array.isArray(msg.i)) return
+      let q = this.game.queues.get(mine.id)
+      if (!q) this.game.queues.set(mine.id, (q = []))
+      for (const n of msg.i.slice(0, 20)) if (Array.isArray(n) && n.length === 6) q.push(n)
+      return
+    }
+    await this.loadMeta()
     const m = this.meta!
     if (msg.t === 'hello') {
       const id = String(msg.id).slice(0, 40)
@@ -147,23 +301,26 @@ export class Room extends DurableObject<Env> {
         old.ws.serializeAttachment(null)
         old.ws.close(4001, 'replaced')
       }
+      const slot = this.game?.slots.find((s) => s.id === id)
       ws.serializeAttachment({
-        id, name: cleanName(msg.name), fighter: clampFighter(msg.fighter),
+        id, name: cleanName(msg.name), fighter: slot?.fighter ?? this.freeFighter(id, clampFighter(msg.fighter)),
         vote: old?.a.vote ?? null, joined: old?.a.joined ?? Date.now(),
       } satisfies Attachment)
+      // Rejoining a fight in progress: take the fighter back from the bot.
+      if (slot && this.game) {
+        this.game.match.humans.add(slot.fighter)
+        this.game.match.inputs[slot.fighter] = empty()
+        this.game.queues.delete(id)
+        send(ws, { t: 'start', map: m.map!, seed: m.seed!, slots: this.game.slots })
+      }
     } else if (!mine) {
       return send(ws, { t: 'error', reason: 'bad-message' })
     } else if (msg.t === 'fighter') {
-      ws.serializeAttachment({ ...mine, fighter: clampFighter(msg.fighter) })
-    } else if (msg.t === 'vote' && isMap(msg.map) && m.phase !== 'chosen') {
+      if (m.phase !== 'playing') ws.serializeAttachment({ ...mine, fighter: this.freeFighter(mine.id, clampFighter(msg.fighter)) })
+    } else if (msg.t === 'vote' && isMap(msg.map) && (m.phase === 'gathering' || m.phase === 'voting')) {
       ws.serializeAttachment({ ...mine, vote: msg.map })
     } else if (msg.t === 'start' && this.players()[0]?.a.id === mine.id && m.phase === 'gathering') {
       await this.startVote()
-    } else if (msg.t === 'again' && this.players()[0]?.a.id === mine.id && m.phase === 'chosen') {
-      m.phase = 'gathering'
-      m.map = m.seed = null
-      await this.saveMeta()
-      for (const p of this.players()) p.ws.serializeAttachment({ ...p.a, vote: null })
     }
     await this.settle()
   }

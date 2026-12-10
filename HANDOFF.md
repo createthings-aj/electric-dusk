@@ -83,3 +83,18 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
   - The protocol is in `src/net/protocol.ts`, shared with the client and covered by `npm test`.
 - **Local run:** `cd server && npm install && npm run dev` serves on :8787. Open the game with `?server=http://127.0.0.1:8787`.
 - **Deploying:** the owner runs `cd server && npx wrangler login && npx wrangler deploy`. Then set `LOBBY_SERVER` in `src/net/config.ts` to the printed workers.dev URL and push. Until then, Play online says online play isn't switched on yet.
+
+## Real online matches (December 9, night)
+
+- **Where it lives:** riftriot.online, served by the Cloudflare Worker `riftriot` (`server/`). It also serves the game files. Deploy with `cd server && npm run deploy`. rancid.tv is not touched.
+- **Blocker:** Cloudflare Access on the account still sends every riftriot.online request to a sign-in page. Fix it in Zero Trust → Access → Applications: add a Self-hosted app for `riftriot.online` and `*.riftriot.online` with a Bypass policy for Everyone.
+- **How a fight runs:**
+  - After the vote, the Room Durable Object counts down 4 s, then runs `src/sim.ts` itself at 90 ticks a second.
+  - Each element is played by one person; the server moves a taken pick to the first free element. Empty seats are bots on Normal.
+  - Browsers send packed inputs (`[seq, x, z, buttons, yaw, pitch]`). The server sends a whole-match snapshot every 5 ticks (about 13 KB each, roughly 240 KB/s per player) plus the events since the last one.
+  - The browser runs its own copy for instant movement. On each snapshot it loads the server state (`src/net/snapshot.ts` keeps object links and -0) and replays the inputs the server hasn't used yet.
+  - Facing is taken from the server at the start and after a respawn.
+  - Leavers become bots; rejoining (same browser) takes the fighter back. The match ends on the server, then everyone returns to the room for another vote.
+- **Sim changes:** `humans`/`inputs`/`isHuman()` replace the six player-only checks. Player -1 (server) gives the map start to a random seat. Navigation grids are cached per map.
+- **Tests:** `npm test` has 73 checks, including a snapshot reload test on all four maps. Browser checks (Chromium host plus WebKit guest, against `wrangler dev`) cover: start, separate elements, movement seen by the other player, positions agreeing, the clock running while paused, leaving becoming a bot, a full match to the results with matching boards, and back to the room for a second fight.
+- **Test hook:** `?nettest` exposes `window.riftNet()`.

@@ -182,7 +182,10 @@ export class Match {
   limit: number
   anchors: Vec[]
   clock = 0
-  private seed: number
+  /** Online: other fighters played by people. Their latest input is in `inputs`; empty seats stay bots. */
+  humans = new Set<number>()
+  inputs: (Input | null)[] = [null, null, null, null]
+  seed: number
   constructor(
     player: number,
     difficulty: number,
@@ -198,8 +201,10 @@ export class Match {
     this.limit = limit
     this.seed = seed
     const lanes = map.lanes.map((lane) => lane[Math.floor(this.rand() * lane.length)])
+    // Three lanes plus the map's start: on the server (player -1) the start goes to a random seat.
+    const starter = player >= 0 ? player : Math.floor(this.rand() * 4)
     this.fighters.forEach((a, i) => {
-      if (i === player) {
+      if (i === starter) {
         a.p.set(map.start[0], map.start[1], map.start[2])
         a.yaw = map.start[3]
       } else {
@@ -222,6 +227,9 @@ export class Match {
   }
   get me() {
     return this.fighters[this.player]
+  }
+  isHuman(id: number) {
+    return id === this.player || this.humans.has(id)
   }
   get cover() {
     return this.walls.some(w=>w.ramp) ? this.walls.flatMap(w=>w.ramp ? [w,...w.ramp.steps] : [w]) : this.walls
@@ -633,7 +641,7 @@ export class Match {
     }
     dst.threat = src.id
     dst.threatTime = 1.55
-    if (dst.id !== this.player && dst.hp > 0 && dst.hp <= dst.maxHealth*.40 && (focused || dst.hp <= dst.maxHealth*.18) && src.hp>S[dst.id].basicDamage && this.time >= dst.breakawayUntil && dst.p.distanceToSquared(src.p) <= 9*9) {
+    if (!this.isHuman(dst.id) && dst.hp > 0 && dst.hp <= dst.maxHealth*.40 && (focused || dst.hp <= dst.maxHealth*.18) && src.hp>S[dst.id].basicDamage && this.time >= dst.breakawayUntil && dst.p.distanceToSquared(src.p) <= 9*9) {
       dst.retreatFrom = src.id
       dst.breakawayUntil = dst.retreatUntil = this.time + .95
       dst.pursuitUntil = 0
@@ -716,7 +724,7 @@ export class Match {
       a.cast = {
         surge,
         // Enter the player clip just before contact. Effects and damage share this clock.
-        age: a.id === this.player ? S[a.id].release - R.playerSignatureStartup : 0,
+        age: this.isHuman(a.id) ? S[a.id].release - R.playerSignatureStartup : 0,
         origin: a.p.clone(),
         yaw: a.yaw,
         pitch: a.pitch,
@@ -727,7 +735,7 @@ export class Match {
       this.emit('cast', a.id)
       return
     }
-    if (a.cast && a.cast.age < S[a.id].release + (a.id === this.player ? .10 : .23)) return
+    if (a.cast && a.cast.age < S[a.id].release + (this.isHuman(a.id) ? .10 : .23)) return
     if (c.melee && a.meleeCD <= 0) {
       a.safe = 0
       a.meleeCD = R.meleeCadence
@@ -753,7 +761,7 @@ export class Match {
       if (!beginTechnique(this, a)) return
       a.safe = 0
       a.shotCD = S[a.id].basicRate * (a.charge > 0 ? R.chargeCadence : 1)
-      if (a.id !== this.player && ++a.burst >= [3, 3, 3, 3][a.id]) {
+      if (!this.isHuman(a.id) && ++a.burst >= [3, 3, 3, 3][a.id]) {
         a.burst = 0
         a.burstWait = 0.82
       }
@@ -924,7 +932,7 @@ export class Match {
     }
   }
   private beginPursuit(a: Fighter) {
-    if (a.id === this.player || a.target < 0 || a.hp < a.maxHealth*.4 || this.time < a.retreatUntil) return
+    if (this.isHuman(a.id) || a.target < 0 || a.hp < a.maxHealth*.4 || this.time < a.retreatUntil) return
     a.pursuitTarget = a.target
     a.pursuitUntil = this.time + 3.1
   }
@@ -1326,7 +1334,7 @@ export class Match {
       }
       if (a.ccClock === 0) a.cc = 0
       a.energy = Math.min(R.energy, a.energy + dt * R.regen)
-      const c = a.id === this.player ? input : map.event ? this.avoidMap(a, this.bot(a, dt)) : this.bot(a, dt)
+      const c = a.id === this.player ? input : this.inputs[a.id] ?? (map.event ? this.avoidMap(a, this.bot(a, dt)) : this.bot(a, dt))
       this.move(a, c, dt)
       this.actions(a, c)
       this.castStep(a, dt)

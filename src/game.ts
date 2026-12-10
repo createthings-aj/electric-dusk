@@ -1,10 +1,14 @@
+import { Vector3 } from 'three'
 import displayFont from './fonts/barlow-condensed-latin-800-italic.woff2'
 import { ArenaView } from './artists'
 import { Match, empty } from './sim'
 import { createCourtMap } from './courtMap'
 import { useMap, signalWorks, map as activeMap } from './level'
 import { mapById } from './maps'
-import { setupOnline, openMaps, openOnline, onlineFighter } from './online'
+import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnline, backToRoom, playerId } from './online'
+import { applyMatch, packInput, unpackInput } from './net/snapshot'
+import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
+import anchorData from './net/anchors.json'
 import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
@@ -236,18 +240,78 @@ function notice(msg: string, seconds = 1.2, big = false) {
   noteBig = big
   noteUntil = (match?.time || 0) + seconds
 }
+// ── Online play ────────────────────────────────────────────────────────────────
+// The server runs the real match. This browser runs its own copy so your moves show at once:
+// each snapshot from the server replaces the copy, then the inputs the server has not used yet are replayed.
+let net: null | {
+  seq: number
+  pending: NetInput[]
+  outbox: NetInput[]
+  names: Map<number, string>
+  over: boolean
+  /** Facing comes from the server at the start and after each respawn; after that this browser owns it. */
+  synced: boolean
+} = null
+const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
+function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
+  if (!loaded) return
+  const mine = msg.slots.find((s: Slot) => s.id === playerId)
+  if (!mine) return
+  choose(mine.fighter)
+  showMap(mapById(msg.map))
+  match = new Match(mine.fighter, 1, onlineAnchors, rules.seconds, rules.limit, msg.seed)
+  for (const s of msg.slots) if (s.fighter !== mine.fighter) {
+    match.humans.add(s.fighter)
+    match.inputs[s.fighter] = empty()
+  }
+  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false }
+  beginPlay()
+}
+function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
+  if (!net) return
+  const me = match.me,
+    wasDown = me.hp <= 0,
+    events = match.events.splice(0)
+  let yaw = me.yaw,
+    pitch = me.pitch
+  applyMatch(match, msg.s)
+  if (!net.synced || (wasDown && match.me.hp > 0)) {
+    yaw = match.me.yaw
+    pitch = match.me.pitch
+    net.synced = true
+  }
+  net.pending = net.pending.filter((n) => n[0] > msg.a)
+  for (const n of net.pending) {
+    match.me.yaw = n[4]
+    match.me.pitch = n[5]
+    match.tick(unpackInput(n))
+  }
+  match.me.yaw = yaw
+  match.me.pitch = pitch
+  // Replayed ticks repeat effects already shown; keep what was waiting, then add what the server saw.
+  match.events.length = 0
+  match.events.push(...events)
+  for (const e of msg.e as NetEvent[])
+    if (e.who !== selection || e.type === 'frag')
+      match.events.push({ ...e, p: e.p && new Vector3(e.p.x, e.p.y, e.p.z), server: true } as (typeof match.events)[number])
+}
+// Test hook: ?nettest exposes the online state to browser checks.
+if (new URLSearchParams(location.search).has('nettest'))
+  (window as unknown as Record<string, unknown>).riftNet = () => net && {
+    me: match.player, humans: [...match.humans], snaps: net.seq, pending: net.pending.length,
+    fighters: match.fighters.map((f) => ({ x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, pitch: f.pitch, hp: f.hp, score: f.score })), time: match.time, remaining: match.remaining,
+  }
+function endOnline() {
+  if (!net) return
+  net.over = true
+  match.ended = true
+}
 function enter(practice?: unknown) {
   if (!loaded) return
   // Practice always runs on Signal Works, where the lessons are laid out.
-  useMap(practice === true ? signalWorks : mapById(settings.map))
-  if (plannedMap !== activeMap) {
-    drawMap = createCourtMap($<HTMLCanvasElement>('#court-plan'))
-    plannedMap = activeMap
-  }
-  tutorial = null
-  hud.classList.remove('practice')
-  $('#tutorial').hidden = true
-  armAudio()
+  showMap(practice === true ? signalWorks : mapById(settings.map))
+
+  net = null
   match = new Match(
     selection,
     settings.level,
@@ -256,6 +320,21 @@ function enter(practice?: unknown) {
     rules.limit,
     crypto.getRandomValues(new Uint32Array(1))[0],
   )
+  beginPlay()
+}
+function showMap(def: Parameters<typeof useMap>[0]) {
+  useMap(def)
+  if (plannedMap !== activeMap) {
+    drawMap = createCourtMap($<HTMLCanvasElement>('#court-plan'))
+    plannedMap = activeMap
+  }
+}
+/** Shows the HUD and starts the loop for the match in `match` (solo or online). */
+function beginPlay() {
+  tutorial = null
+  hud.classList.remove('practice')
+  $('#tutorial').hidden = true
+  armAudio()
   feed.length = 0
   hud.inert = false
   state = 'live'
@@ -363,7 +442,8 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
   hud.inert = true
   $('#continue').hidden = which === 'result'
   $('#again').hidden = which !== 'result'
-  $('#restart').hidden = which !== 'paused'
+  $('#again').textContent = net ? 'Back to the room' : 'Play again'
+  $('#restart').hidden = which !== 'paused' || !!net
   $('#restart').textContent = 'Restart'
   $('#back').hidden = which === 'help'
   $('#continue').textContent = which === 'help' ? 'Back' : which === 'tutorialDone' ? 'Play!' : 'Resume'
@@ -443,6 +523,10 @@ $('#start').onclick = () => {
 $('#online-start').onclick = () => openOnline()
 setupOnline({
   fighter: () => selection,
+  setFighter: (i) => { if (i !== selection) choose(i) },
+  start: startOnline,
+  snapshot: onSnapshot,
+  end: endOnline,
   colors: styles.map((s) => s.color),
   names: styles.map((s) => s.name),
   playSolo: (id) => {
@@ -455,9 +539,20 @@ setupOnline({
 $('#tutorial-start').onclick = startTutorial
 $('#guide').onclick = () => showPanel('help')
 $('#continue').onclick = resume
-$('#again').onclick = enter
+$('#again').onclick = () => {
+  if (!net) return enter()
+  net = null
+  toLobby()
+  backToRoom()
+}
 $('#restart').onclick = () => tutorial ? startTutorial() : enter()
-$('#back').onclick = toLobby
+$('#back').onclick = () => {
+  if (net) {
+    net = null
+    leaveOnline()
+  }
+  toLobby()
+}
 $('#menu-btn').onclick = () => {
   if (state === 'live') showPanel('paused')
 }
@@ -548,6 +643,7 @@ function input() {
 const feed: { s: string; until: number }[] = []
 function handleEvents() {
   for (const e of match.events) {
+    if (net && !(e as { server?: boolean }).server && (e.who !== selection || e.type === 'frag')) continue
     if (e.who < 0) {
       // The map's own set pieces.
       if (e.type === 'trainWarn') {
@@ -692,10 +788,16 @@ function frame(now: number) {
   prev = now
   total += dt
   if (loaded && (state === 'lobby' || state === 'help')) view.preview(selection, total)
-  if (state === 'live') {
+  // Online the fight carries on while the menu is open.
+  if (state === 'live' || (net && state === 'paused')) {
     acc += dt
     while (acc >= rules.step && !match.ended) {
-      const controls = input()
+      const controls = state === 'live' ? input() : empty()
+      if (net) {
+        const n = packInput(++net.seq, controls, match.me.yaw, match.me.pitch)
+        net.pending.push(n)
+        net.outbox.push(n)
+      }
       match.tick(controls)
       if (tutorial) {
         match.remaining = rules.seconds
@@ -703,8 +805,9 @@ function frame(now: number) {
       }
       handleEvents()
       acc -= rules.step
-      if (state !== 'live') break
+      if (state !== 'live' && !net) break
     }
+    if (net?.outbox.length) sendInputs(net.outbox.splice(0))
     $('.reticle').classList.toggle('fired', match.time < attackFlashUntil)
     view.render(match, match.time, dt, Math.min(1, acc / rules.step))
     statsClock -= dt
@@ -712,10 +815,12 @@ function frame(now: number) {
       paintHUD()
       statsClock = 0.052
     }
-    if (match.ended) {
+    // Online, only the server decides when the match is over.
+    if (match.ended && (!net || net.over) && state !== 'result') {
       paintHUD()
       showPanel('result')
     }
+    if (net && !net.over && match.ended) match.ended = false
   }
   requestAnimationFrame(frame)
 }
