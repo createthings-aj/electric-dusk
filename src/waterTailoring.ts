@@ -7,7 +7,12 @@ function interpolate(rows:Row[], y:number) {
   const a=rows[top-1], b=rows[top], t=(y-a[0])/(b[0]-a[0])
   return a.map((value,i)=>T.MathUtils.lerp(value,b[i],t))
 }
+let detail=1
+/** Scales the density of the larger curved surfaces (8 or more steps) for a far-distance build; 1 is the full model. */
+export function setDetail(k:number){detail=k}
+const steps=(n:number)=>n<8?n:Math.max(8,Math.round(n*detail))
 export function surface(uCount:number,vCount:number,point:(u:number,v:number)=>number[],flip=false) {
+  uCount=steps(uCount);vCount=steps(vCount)
   const pos:number[]=[], index:number[]=[]
   for(let j=0;j<=vCount;j++)for(let i=0;i<=uCount;i++){
     pos.push(...point(i/uCount,j/vCount))
@@ -68,7 +73,7 @@ export function waterTrousers(s:number,add:any,pipe:any,bind:any) {
     return [s*x+(w+radius)*Math.cos(a),y,z+(d+radius)*Math.sin(a)]
   }
   bind('Thigh_'+side)
-  add(surface(64,60,(u,v)=>point(4.68+21.82*v,2*Math.PI*u)),'#403849')
+  add(surface(48,44,(u,v)=>point(4.68+21.82*v,2*Math.PI*u)),'#403849')
   // Tapered shadow planes follow the fabric around the knee. Their widths grow
   // where the material bunches and vanish at the tension point.
   function drape(y0:number,y1:number,a0:number,a1:number,width:number,shade:string,bend:number) {

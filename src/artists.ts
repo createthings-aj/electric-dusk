@@ -1,5 +1,7 @@
 import { elbowHinges } from './elbows'
 import { wristLimits } from './wrists'
+import { setDetail } from './waterTailoring'
+import { cullHidden } from './fighterCull'
 import { rosterIllustration } from './celRoster'
 import { graffitiInk } from './graffitiInk'
 import { waterIllustration } from './celWater'
@@ -22,6 +24,8 @@ import fighter2 from './art/breaker/fighter-2.bin'
 import fighter3 from './art/breaker/fighter-3.bin'
 import { inflate } from './art/breaker/waveData'
 const ZERO = new T.Vector3()
+/** Distance (m) past which fighters use their far version. */
+const FAR = 18
 const files = [fighter0, fighter1, fighter2, fighter3]
 import { styles as S, rules, kits } from './tuning'
 import { createTechniqueArt } from './techniqueArt'
@@ -167,7 +171,7 @@ export async function loadFighter(file: string, i: number) {
   const tracked = new Set<T.Object3D>(pose.map((p) => p.bone))
   const springs = springBones(suit, springSpecs[i], tracked)
   const wrists = wristLimits(suit), elbows = elbowHinges(suit)
-  return { springs, wrists, elbows, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
+  return { springs, wrists, elbows, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, far: full, isFar: false, anchor, fx, shadow, shield, ride, label, bracket, bones }
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
@@ -317,7 +321,7 @@ export class ArenaView {
   private artStyle: 'voxel'|'cel'|'ink'|'roster' = 'voxel'
   private originalLooks: Pick<Artist,'full'|'arms'>[] = []
   private originalMaterials: (T.Material|T.Material[])[] = []
-  private illustrations = new Map<string, ReturnType<typeof waterIllustration> & {arms:T.BufferGeometry}>()
+  private illustrations = new Map<string, ReturnType<typeof waterIllustration> & {arms:T.BufferGeometry, far?:T.BufferGeometry}>()
   private activeShells: (T.SkinnedMesh|undefined)[] = []
 
   // Existing Water-only studies and preferences keep their original meaning.
@@ -340,8 +344,21 @@ export class ArenaView {
           model.material=ink.material
           model.shell.material=ink.outline
         }
+        // The far version (past FAR metres): the same sculpt at half density on the big curved surfaces.
+        let far:T.BufferGeometry|undefined
+        if(style==='roster'){
+          setDetail(.5)
+          try{
+            const lo=i===1 ? waterIllustration(rig.suit,true,true) : rosterIllustration(rig.suit,i as 0|2|3)
+            lo.shell.removeFromParent();lo.shell.material.dispose();lo.material.dispose()
+            far=lo.geometry
+            cullHidden(far,i+4)
+          }finally{setDetail(1)}
+        }
         rig.suit.geometry=model.geometry
-        look={...model,arms:armsGeometry(rig.suit)}
+        look={...model,arms:armsGeometry(rig.suit),far}
+        // After the arms are cut out: drop triangles that never show (src/fighterCull.ts).
+        if(style==='roster')cullHidden(model.geometry,i)
         this.illustrations.set(key,look)
       }
       const oldShell=this.activeShells[i]
@@ -349,6 +366,7 @@ export class ArenaView {
       this.activeShells[i]=look?.shell
       rig.full=look?.geometry ?? original.full
       rig.arms=look?.arms ?? original.arms
+      rig.far=look?.far ?? rig.full
       rig.suit.material=look?.material ?? this.originalMaterials[i]
       rig.suit.geometry=rig.full
       if(look){look.shell.visible=true;look.shell.geometry=rig.full}
@@ -459,6 +477,17 @@ export class ArenaView {
   /** Follow-through per fighter: smoothed velocity and turn rate, and the current lean and roll. */
   private follow = [0, 1, 2, 3].map(() => ({ vel: new T.Vector3(), yaw: 0, turn: 0, lean: 0, roll: 0 }))
   private frameTime = 0
+  /** Past FAR metres from `eye` each rival is drawn with its half-density version (with a little hysteresis so
+   * it never flickers at the line). Called at the end of render; the audit harness calls it again after it
+   * moves the camera. */
+  pickDetail(match: Match, eye: T.Vector3) {
+    for (const [i, r] of this.rigs.entries()) {
+      if (i === match.player) continue
+      r.isFar = eye.distanceTo(r.root.position) > (r.isFar ? FAR - 1 : FAR + 1)
+      r.suit.geometry = r.isFar ? r.far : r.full
+      this.updateOutline(i, r.suit.geometry)
+    }
+  }
   /** Camera position (test hook). */
   eye() { return camera.position.toArray() }
   render(match: Match, gameTime: number, dt: number, alpha: number) {
@@ -736,6 +765,7 @@ export class ArenaView {
     this.shardTime = gameTime
     shards.update(this.reduced ? step * 1.6 : step)
     dust.update(step); streaks.update(step); sparkle.update(step)
+    this.pickDetail(match, camera.position)
     renderRefraction(scene, camera)
     renderer.render(scene, camera)
   }

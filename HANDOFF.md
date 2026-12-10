@@ -241,3 +241,15 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - net.cjs now reports correction sizes (own, human rivals, bots) and the largest glide step (observed 0.096 m at 80 ms lag).
 - Checks: npm test 75, poses unchanged, offline real matches in Chromium and WebKit with no errors, net.cjs at 0/80/160 ms. No sim file changed.
 
+## 3.3 Fighter cost (2026-12-10, deployed)
+- Each fighter is drawn twice (body plus outline shell). Triangles per fighter, before → now (full model / far version):
+  - Air 18,240 → 14,203 / 10,246
+  - Water 38,020 → 26,712 / 14,657
+  - Earth 28,972 → 21,451 / 13,146
+  - Fire 13,332 → 10,493 / 8,483
+- Hidden triangles: tools/audit/visibility.cjs renders every triangle in its own colour through idle, signature, sprint, jump, guard, attack, slide, mobility, Surge and dodge from 28 viewpoints. Triangles never seen, and not touching a seen one (safety margin), are dropped from the index at load (src/fighterCull.ts, lists in src/art/fighterCull.json). Shape, rig, outline geometry and first-person arms are untouched. Lists carry a fingerprint (positions rounded to 0.5 mm, because Safari's maths differs from Chrome's in the last bits); a changed sculpt disables its list and logs a console warning until `node tools/audit/visibility.cjs write` is rerun.
+- Far version: past 18 m (with 1 m hysteresis) rivals draw a second build with half density on the larger curved surfaces (setDetail in waterTailoring.ts), also culled. ArenaView.pickDetail chooses; the audit harness calls it after placing its camera.
+- Water's trousers: 64x60 → 48x44 surface (side-by-side close-ups show no visible change; pattern is shader-drawn).
+- Not changed, by decision: Earth's cornrows and the refined faces (approved head baseline). That keeps Earth at 21.5k and Water at 26.7k, over the 20k target.
+- Checks: every audit sheet (close-ups, detail, distance, combat, clips, motion) in Chromium and WebKit, culled vs unculled: identical except 5 pixels where a buried Fire hair surface's ink sliver no longer shows. Distance sheet: 4-14 m identical, 22 m differs in 19 faint pixels. npm test 75, poses unchanged, real matches clean.
+

@@ -46,6 +46,7 @@ view.load().then(() => {
       camera.updateProjectionMatrix()
       camera.lookAt(target)
       camera.updateMatrixWorld(true)
+      view.pickDetail(match, camera.position)
       renderer.info.reset()
       renderer.render(scene, camera)
       return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }
