@@ -44,13 +44,13 @@ SONGS = {
               (1, 0, 15, 2), (1, 3, 17, 3), (1, 6, 19, 2), (1, 8, 22, 4), (1, 13, 19, 3)],
     ),
     'turbo_groove': dict(
-        title='Turbo Groove', tempo=160, root=46, swing=0.52, breaks=True,  # B♭
+        title='Turbo Groove', tempo=150, root=46, swing=0.52, breaks=True,  # B♭
         prog=[(1, 0, [3, 7, 10, 14]), (1, 5, [4, 7, 10, 14]), (1, 8, [4, 7, 11]), (1, 10, [4, 7, 10, 13])],  # B♭m9 E♭9 G♭ A♭7♭9
         bridge=[(2, 3, [3, 7, 10]), (2, 10, [4, 7, 10, 13])],
         bass=[(0, 0, 1, 120), (1, 0, 1, 70), (3, 12, 1, 112), (5, 10, 1, 96), (6, 0, 1, 106), (8, 12, 1, 114),
               (9, 7, 1, 92), (11, 5, 1, 98), (12, 3, 1, 100), (13, 0, 1, 72), (14, 12, 1, 118)],
         stab=[0, 3, 8, 11, 14], stab_len=1,
-        keys_patch='fm_rock', horn_patch='synth_brass_bright', lead_patch='sharpish',
+        keys_patch='fm_rock', horn_patch='synth_brass_bright', lead_patch=None,
         hook=[(0, 0, 12, 1), (0, 1, 15, 1), (0, 2, 17, 2), (0, 4, 20, 2), (0, 6, 17, 1), (0, 7, 20, 3), (0, 10, 22, 2),
               (0, 12, 24, 4), (1, 0, 22, 2), (1, 2, 20, 2), (1, 4, 17, 2), (1, 6, 15, 2), (1, 8, 12, 8)],
     ),
@@ -88,11 +88,12 @@ def write(key):
     duck = {'by': 'kit', 'keys': [KICK], 'depth_db': 5 if brk else 3, 'release_ms': 110 if brk else 140}
 
     kit = song.part('kit', 'drums', 'rusty 0:0', drums=True, performance={'swing': sw},
-                    mix={'level_dbfs': -13 if brk else -15, 'reverb_db': -22, 'space': 'room',
-                         'saturate': {'drive': 0.7, 'curve': 'erf'} if brk else 0.25})
+                    mix={'level_dbfs': -13 if brk else -15, 'reverb_db': -32 if brk else -22, 'space': 'room',
+                         'saturate': {'drive': 0.35, 'curve': 'tanh'} if brk else 0.25,
+                         **({'noise_gate': {'threshold_db': -38, 'range_db': -30, 'attack_ms': 1, 'release_ms': 70}} if brk else {})})
     clap = song.part('clap', 'drums', engine='drum_synth', drums=True, kit={'style': '909', 'tune': 1, 'gated_ms': 160, 'gated_db': -8},
-                     mix={'level_dbfs': -19 if brk else -22, 'highpass': 40 if brk else 200, 'reverb_db': -18, 'space': 'plate',
-                          'saturate': 0.4 if brk else 0})
+                     mix={'level_dbfs': -19 if brk else -22, 'highpass': 40 if brk else 200, 'reverb_db': -28 if brk else -18, 'space': 'plate',
+                          'saturate': 0.2 if brk else 0})
     bass = song.part('bass', 'bass', 'bass_pick 0:0', keys=(26, 46), performance={'swing': sw},
                      mix={'level_dbfs': -19, 'highpass': 30, 'reverb_db': None, 'saturate': 0.35, 'duck': duck})
     slap = song.part('slap', 'bass', engine='surge', surge={'preset': 'fm_slap'}, keys=(36, 72), performance={'swing': sw},
@@ -106,7 +107,7 @@ def write(key):
                            'delay': {'beats': 0.75, 'feedback': 0.22, 'send_db': -22, 'ping_pong': True, 'highpass': 600}})
     unison = song.part('unison', 'countermelody', engine='surge', surge={'preset': S['horn_patch']}, keys=(48, 88), performance={'swing': sw},
                        mix={'level_dbfs': -23, 'highpass': 200, 'reverb_db': -17, 'pan': -0.25, 'saturate': 0.2})
-    lead = song.part('lead', 'melody', engine='surge', surge={'preset': S['lead_patch']}, keys=(52, 96), performance={'swing': sw},
+    lead = None if not S['lead_patch'] else song.part('lead', 'melody', engine='surge', surge={'preset': S['lead_patch']}, keys=(52, 96), performance={'swing': sw},
                      mix={'level_dbfs': -16, 'highpass': 220, 'reverb_db': -17, 'saturate': 0.15,
                           'delay': {'beats': 0.75, 'feedback': 0.3, 'send_db': -17, 'ping_pong': True, 'highpass': 500, 'lowpass': 7000}})
     riser = song.part('riser', 'effect', engine='synth', synth={'preset': 'noise_riser'}, keys=(48, 84),
@@ -178,14 +179,12 @@ def write(key):
             if vel >= 110:
                 clap.note(bar, beat(st), CLAP, 0.25, velocity=118)
         # hats: 16ths with accents and an open hat lifting into beat 4; a ride on top at the peak
-        for st in range(16):
-            if st == 13:
-                kit.note(bar, beat(st), OPEN, 0.25, velocity=100)
-            elif busy or st % 2 == 0:
-                kit.note(bar, beat(st), HAT, 0.25, velocity=[110, 66, 92, 74][st % 4])
-            if peak and st % 4 == 0:
-                kit.note(bar, beat(st) + 0.125 * 0, RIDE, 0.25, velocity=96 if st else 112)
-        if in_sec % (2 if peak else 4) == 0:
+        for st in range(0, 16, 2):  # tight 8th hats, an open hat into beat 4 every other bar
+            if st == 14 and in_sec % 2:
+                kit.note(bar, beat(st), OPEN, 0.25, velocity=84)
+            else:
+                kit.note(bar, beat(st), HAT, 0.25, velocity=(92 if st % 4 == 0 else 70) if busy else 66)
+        if in_sec % 4 == 0:
             kit.note(bar, 1, CRASH, 2, velocity=124 if in_sec == 0 else 108)
         if last:  # 32nd-note snare and tom roll into the next section (and back into bar 1)
             fill = [SNARE, SNARE, TOM_HI, TOM_HI, TOM_MID, TOM_MID, TOM_LO, SNARE]
@@ -303,7 +302,8 @@ def write(key):
                     p = root + 12 + iv + shift
                     while p > 96:
                         p -= 12
-                    lead.note(bar, beat(st), p, ln / 4 * 0.9, velocity=110 if peak else 102)
+                    if S['lead_patch']:
+                        lead.note(bar, beat(st), p, ln / 4 * 0.9, velocity=110 if peak else 102)
                     if peak:
                         unison.note(bar, beat(st), p - 12 if p - 12 >= 48 else p, ln / 4 * 0.8, velocity=96)
 
