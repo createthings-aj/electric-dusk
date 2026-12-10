@@ -11,6 +11,9 @@ import { maps } from '../src/maps'
 import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
 import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
 import fixture from './release-anchors.json'
+import golden from './golden-replay.json'
+import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
 
 // Sampled at the approved clip release frames by the live Three.js rig loader.
 const anchors = fixture.map(([x, y, z]) => new Vector3(x, y, z))
@@ -1040,5 +1043,31 @@ check('online: a snapshot reloads a running match exactly, on every map', () => 
   c.guard = c.melee = true
   const n = packInput(7, c, 1.25, -0.3)
   assert.deepEqual(unpackInput(JSON.parse(JSON.stringify(n))), c)
+})
+
+// Golden replay: a seeded four-bot match on every map, hashed tick by tick (every fighter's state and every event).
+// It proves that changes to rendering, effects, HUD and the like leave movement and move timing bit-identical.
+// The hashes were recorded at fec7985, the build the owner approved. Rerecord only for an approved gameplay change:
+//   GOLDEN_WRITE=$PWD/tests/golden-replay.json npm test
+check('golden replay: bot matches on every map match the approved build tick for tick', () => {
+  const out: Record<string, string> = {}
+  try {
+    for (const def of maps) {
+      useMap(def)
+      const m = new Match(-1, 1, anchors, rules.seconds, rules.limit, 4242)
+      const hash = createHash('sha256')
+      for (let t = 0; t < 90 * 30; t++) {
+        m.tick(empty())
+        if (t % 9 === 0) hash.update(JSON.stringify(encodeMatch(m)))
+        hash.update(JSON.stringify(m.events))
+        m.events.length = 0
+      }
+      out[def.id] = hash.digest('hex').slice(0, 24)
+    }
+  } finally {
+    useMap(signalWorks)
+  }
+  if (process.env.GOLDEN_WRITE) writeFileSync(process.env.GOLDEN_WRITE, JSON.stringify(out, null, 2) + '\n')
+  else assert.deepEqual(out, golden)
 })
 console.log(passed + ' checks passed')

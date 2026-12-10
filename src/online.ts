@@ -82,8 +82,13 @@ export const playerId = (() => {
 function note(text: string) {
   $('#online-note').textContent = text
 }
+// Testing only: ?lag=80 delays every message each way by that many milliseconds (capped at 500).
+const lag = Math.min(500, Math.max(0, Number(new URLSearchParams(location.search).get('lag')) || 0))
+const later = (fn: () => void) => (lag ? setTimeout(fn, lag) : fn())
 function send(msg: ClientMsg) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg))
+  const ws = socket
+  const text = JSON.stringify(msg)
+  later(() => { if (ws?.readyState === WebSocket.OPEN) ws.send(text) })
 }
 function playerName() {
   const n = $<HTMLInputElement>('#online-name').value.trim()
@@ -137,8 +142,9 @@ function connect(code: string, quick: boolean) {
     retries = 0
     send({ t: 'hello', id: playerId, name: playerName(), fighter: hooks.fighter() })
   }
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data) as ServerMsg
+  ws.onmessage = (e) => later(() => receive(e.data))
+  const receive = (data: string) => {
+    const msg = JSON.parse(data) as ServerMsg
     if (msg.t === 'snap') return hooks.snapshot(msg)
     if (msg.t === 'start') {
       $('#online').hidden = true

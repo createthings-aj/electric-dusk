@@ -1,0 +1,14 @@
+# Audit captures
+
+Scripts that film and measure the real game for `docs/audit/AUDIT-PLAN.md`. They build the game into `out/` (git-ignored), serve it locally and drive Playwright Chromium and WebKit. Playwright is not a project dependency: set `PLAYWRIGHT` to an installed copy's `node_modules/playwright`.
+
+| Script | What it does |
+|---|---|
+| `poses.cjs` | Guard G4: compares every primary bone through each fighter's signature, sprint, jump, guard and attack with `golden-poses.json` (recorded at the approved build `fec7985`). Fails if a signature pose moves by more than 1 mm. |
+| `closeups.cjs` | Front, side and back close-ups, head detail, and the in-game view at 4–22 m, in both engines. |
+| `combat.cjs [engine]` | Per fighter: quick attack, signature around release, a KO, guard, power move, slide, dodge, Surge. |
+| `motion.cjs [engine]` | Per fighter: sprint start, run cycle, stop, jump, with foot-slide and timing numbers in `out/shots/motion-*.json`. |
+| `real.cjs [engine] [cpu-throttle] [seconds]` | A real match through the menus with scripted input; frame-time percentiles, hitches and heap. |
+| `mobile.cjs` | Phone and tablet viewports. |
+
+`harness.ts` is the page these scripts load: the game's own `ArenaView` and `Match` with a spectator camera. `page.js` adds placement and contact-sheet helpers. Set `NOBUILD=1` to reuse the last build. Guard G3 (the golden replay) is part of `npm test`.

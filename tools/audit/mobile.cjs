@@ -1,0 +1,25 @@
+const { open, S, start } = require('./lib.cjs')
+fs.mkdirSync(S, { recursive: true })
+;(async () => {
+  const { server, base } = await start()
+  for (const [engine, vp, name] of [['webkit', { width: 390, height: 844 }, 'phone-portrait'], ['webkit', { width: 844, height: 390 }, 'phone-landscape'], ['chromium', { width: 1024, height: 768 }, 'tablet']]) {
+    const { browser, page, logs } = await open(engine, base + '/site/index.html', { viewport: vp, touch: true, mobile: true, dpr: 2 })
+    await page.waitForFunction(() => !document.querySelector('#start').disabled, null, { timeout: 90000 })
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `${S}/shots/m-${name}-lobby.png` })
+    const scroll = await page.evaluate(() => { const l = document.querySelector('#lobby'); const s = document.querySelector('#start').getBoundingClientRect(); return { lobbyScrollH: l.scrollHeight, lobbyClientH: l.clientHeight, docH: document.documentElement.scrollHeight, startBtn: [Math.round(s.top), Math.round(s.bottom)], vh: innerHeight } })
+    await page.evaluate(() => document.querySelector('#start').scrollIntoView({ block: 'center' }))
+    await page.tap('#start'); await page.waitForTimeout(500)
+    await page.screenshot({ path: `${S}/shots/m-${name}-maps.png` })
+    await page.tap('#map-grid .map-card'); await page.waitForTimeout(1500)
+    // try to play by touch: drag to look, tap to attack
+    const before = await page.screenshot({ path: `${S}/shots/m-${name}-hud.png` })
+    await page.touchscreen.tap(vp.width / 2, vp.height / 2)
+    await page.waitForTimeout(600)
+    const small = await page.evaluate(() => [...document.querySelectorAll('#hud *')].filter(e => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 0).map(e => ({ t: e.textContent.trim().slice(0, 14), px: parseFloat(getComputedStyle(e).fontSize), w: Math.round(e.getBoundingClientRect().width), h: Math.round(e.getBoundingClientRect().height) })).filter(x => x.px < 12))
+    const slots = await page.evaluate(() => [...document.querySelectorAll('.slot')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] }))
+    console.log(name, JSON.stringify({ scroll, smallText: small.slice(0, 12), slots, logs: logs.filter(l => !/404/.test(l)).slice(0, 3) }))
+    await browser.close()
+  }
+  server.close()
+})().catch(e => { console.error(e); process.exit(1) })
