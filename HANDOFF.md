@@ -186,3 +186,10 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Evidence: docs/audit/evidence/m2-part3/.
 - Still open for the owner: world shadow light direction vs the fighters' light.
 
+## Wrists kept anatomical (2026-12-10, deployed)
+- Owner: hands sometimes looked reversed or over-turned. tools/audit/joints.cjs measured it: hands spun up to ~177 deg about the forearm (Earth signature, Water and Air Surge) and tilted sideways up to 38 deg.
+- Fix: src/wrists.ts runs after the finished pose, before spring bones. It keeps forearm turn within 110 deg supination / 25 deg pronation, wrist bend within 70 ext / 75 flex, and tilt within 22 radial / 30 ulnar. It only turns the Hand bone, so wrist positions, arms and hand paths are unchanged.
+- After: every hand in every move is inside those limits (Chromium and WebKit). Knees bend only backward, within range.
+- Not changed: some elbows bend out of their hinge plane in signature/Surge poses (e.g. Fire's left arm in the signature). Fixing that would reshape approved signature arm poses; it's the owner's call.
+- Checks: npm test 74 pass, golden replay and signature poses unchanged, 60 fps both engines.
+

@@ -1,0 +1,1054 @@
+[
+ {
+  "fighter": "Air",
+  "joints": [
+   {
+    "joint": "Forearm_L",
+    "twist": [
+     -12,
+     "guard"
+    ],
+    "swing": [
+     137,
+     "guard"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -12,
+       "guard"
+      ],
+      "max": [
+       1,
+       "mobility"
+      ]
+     },
+     "fwd": {
+      "min": [
+       2,
+       "signature"
+      ],
+      "max": [
+       87,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -65,
+       "signature"
+      ],
+      "max": [
+       15,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_L",
+    "twist": [
+     -26,
+     "signature"
+    ],
+    "swing": [
+     13,
+     "signature"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       26,
+       "signature"
+      ]
+     },
+     "fwd": {
+      "min": [
+       3,
+       "signature"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -10,
+       "idle"
+      ],
+      "max": [
+       5,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_L",
+    "twist": [
+     2,
+     "slide"
+    ],
+    "swing": [
+     126,
+     "slide"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       2,
+       "slide"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -90,
+       "sprint"
+      ],
+      "max": [
+       -1,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -88,
+       "signature"
+      ],
+      "max": [
+       36,
+       "sprint"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Forearm_R",
+    "twist": [
+     -7,
+     "guard"
+    ],
+    "swing": [
+     139,
+     "surge"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -7,
+       "guard"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -26,
+       "signature"
+      ],
+      "max": [
+       81,
+       "guard"
+      ]
+     },
+     "up": {
+      "min": [
+       -2,
+       "sprint"
+      ],
+      "max": [
+       58,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_R",
+    "twist": [
+     57,
+     "surge"
+    ],
+    "swing": [
+     66,
+     "surge"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       57,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -30,
+       "signature"
+      ],
+      "max": [
+       22,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -17,
+       "signature"
+      ],
+      "max": [
+       63,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_R",
+    "twist": [
+     -4,
+     "slide"
+    ],
+    "swing": [
+     126,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -4,
+       "slide"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -89,
+       "sprint"
+      ],
+      "max": [
+       -23,
+       "slide"
+      ]
+     },
+     "up": {
+      "min": [
+       -67,
+       "slide"
+      ],
+      "max": [
+       36,
+       "sprint"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "fighter": "Water",
+  "joints": [
+   {
+    "joint": "Forearm_L",
+    "twist": [
+     39,
+     "quick"
+    ],
+    "swing": [
+     131,
+     "quick"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -14,
+       "quick"
+      ],
+      "max": [
+       39,
+       "quick"
+      ]
+     },
+     "fwd": {
+      "min": [
+       2,
+       "signature"
+      ],
+      "max": [
+       70,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -2,
+       "sprint"
+      ],
+      "max": [
+       58,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_L",
+    "twist": [
+     -110,
+     "signature"
+    ],
+    "swing": [
+     52,
+     "signature"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       110,
+       "signature"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -30,
+       "signature"
+      ],
+      "max": [
+       21,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -19,
+       "signature"
+      ],
+      "max": [
+       49,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_L",
+    "twist": [
+     0,
+     "surge"
+    ],
+    "swing": [
+     125,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -88,
+       "sprint"
+      ],
+      "max": [
+       -6,
+       "surge"
+      ]
+     },
+     "up": {
+      "min": [
+       -84,
+       "surge"
+      ],
+      "max": [
+       35,
+       "sprint"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Forearm_R",
+    "twist": [
+     -19,
+     "quick x3"
+    ],
+    "swing": [
+     120,
+     "quick x3"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -19,
+       "quick x3"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       2,
+       "signature"
+      ],
+      "max": [
+       74,
+       "guard"
+      ]
+     },
+     "up": {
+      "min": [
+       -2,
+       "sprint"
+      ],
+      "max": [
+       39,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_R",
+    "twist": [
+     40,
+     "signature"
+    ],
+    "swing": [
+     47,
+     "surge"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       40,
+       "signature"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -28,
+       "signature"
+      ],
+      "max": [
+       22,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -1,
+       "signature"
+      ],
+      "max": [
+       47,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_R",
+    "twist": [
+     -3,
+     "mobility"
+    ],
+    "swing": [
+     125,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -3,
+       "mobility"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -89,
+       "sprint"
+      ],
+      "max": [
+       -1,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -88,
+       "signature"
+      ],
+      "max": [
+       35,
+       "sprint"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "fighter": "Earth",
+  "joints": [
+   {
+    "joint": "Forearm_L",
+    "twist": [
+     -46,
+     "guard"
+    ],
+    "swing": [
+     161,
+     "guard"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -46,
+       "guard"
+      ],
+      "max": [
+       1,
+       "mobility"
+      ]
+     },
+     "fwd": {
+      "min": [
+       9,
+       "signature"
+      ],
+      "max": [
+       82,
+       "jump"
+      ]
+     },
+     "up": {
+      "min": [
+       -39,
+       "signature"
+      ],
+      "max": [
+       30,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_L",
+    "twist": [
+     -110,
+     "surge"
+    ],
+    "swing": [
+     22,
+     "signature"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       110,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -11,
+       "signature"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -11,
+       "idle"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_L",
+    "twist": [
+     1,
+     "guard"
+    ],
+    "swing": [
+     124,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       1,
+       "guard"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -89,
+       "slide"
+      ],
+      "max": [
+       -22,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -68,
+       "sprint"
+      ],
+      "max": [
+       34,
+       "sprint"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Forearm_R",
+    "twist": [
+     -1,
+     "mobility"
+    ],
+    "swing": [
+     140,
+     "guard"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -1,
+       "mobility"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       11,
+       "signature"
+      ],
+      "max": [
+       89,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -31,
+       "signature"
+      ],
+      "max": [
+       51,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_R",
+    "twist": [
+     -25,
+     "surge"
+    ],
+    "swing": [
+     7,
+     "surge"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       24,
+       "signature"
+      ]
+     },
+     "fwd": {
+      "min": [
+       8,
+       "idle"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -7,
+       "idle"
+      ],
+      "max": [
+       4,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_R",
+    "twist": [
+     3,
+     "guard"
+    ],
+    "swing": [
+     124,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       3,
+       "guard"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -90,
+       "sprint"
+      ],
+      "max": [
+       -11,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -79,
+       "sprint"
+      ],
+      "max": [
+       34,
+       "sprint"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "fighter": "Fire",
+  "joints": [
+   {
+    "joint": "Forearm_L",
+    "twist": [
+     79,
+     "guard"
+    ],
+    "swing": [
+     159,
+     "guard"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       79,
+       "guard"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -52,
+       "signature"
+      ],
+      "max": [
+       77,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -6,
+       "guard"
+      ],
+      "max": [
+       86,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_L",
+    "twist": [
+     -30,
+     "signature"
+    ],
+    "swing": [
+     9,
+     "surge"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       30,
+       "signature"
+      ]
+     },
+     "fwd": {
+      "min": [
+       7,
+       "idle"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -8,
+       "idle"
+      ],
+      "max": [
+       5,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_L",
+    "twist": [
+     3,
+     "slide"
+    ],
+    "swing": [
+     126,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       0,
+       "surge"
+      ],
+      "max": [
+       3,
+       "slide"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -89,
+       "sprint"
+      ],
+      "max": [
+       -11,
+       "mobility"
+      ]
+     },
+     "up": {
+      "min": [
+       -79,
+       "mobility"
+      ],
+      "max": [
+       36,
+       "sprint"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Forearm_R",
+    "twist": [
+     -57,
+     "guard"
+    ],
+    "swing": [
+     150,
+     "guard"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -57,
+       "guard"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       30,
+       "guard"
+      ],
+      "max": [
+       76,
+       "dodge"
+      ]
+     },
+     "up": {
+      "min": [
+       -2,
+       "sprint"
+      ],
+      "max": [
+       42,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Hand_R",
+    "twist": [
+     -25,
+     "surge"
+    ],
+    "swing": [
+     10,
+     "idle"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -25,
+       "surge"
+      ],
+      "max": [
+       -5,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       6,
+       "idle"
+      ],
+      "max": [
+       11,
+       "signature"
+      ]
+     },
+     "up": {
+      "min": [
+       -9,
+       "idle"
+      ],
+      "max": [
+       -1,
+       "signature"
+      ]
+     }
+    }
+   },
+   {
+    "joint": "Shin_R",
+    "twist": [
+     -5,
+     "mobility"
+    ],
+    "swing": [
+     126,
+     "sprint"
+    ],
+    "range": {
+     "sup": {
+      "min": [
+       -5,
+       "mobility"
+      ],
+      "max": [
+       0,
+       "surge"
+      ]
+     },
+     "fwd": {
+      "min": [
+       -90,
+       "sprint"
+      ],
+      "max": [
+       -7,
+       "sprint"
+      ]
+     },
+     "up": {
+      "min": [
+       -83,
+       "sprint"
+      ],
+      "max": [
+       36,
+       "sprint"
+      ]
+     }
+    }
+   }
+  ]
+ }
+]

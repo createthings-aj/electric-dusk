@@ -10,6 +10,7 @@ Scripts that film and measure the real game for `docs/audit/AUDIT-PLAN.md`. They
 | `motion.cjs [engine]` | Per fighter: sprint start, run cycle, stop, jump, with foot-slide and timing numbers in `out/shots/motion-*.json`. |
 | `real.cjs [engine] [cpu-throttle] [seconds]` | A real match through the menus with scripted input; frame-time percentiles, hitches and heap. |
 | `clips.cjs [engine]` | Clipping pass: each fighter alone and close, front-quarter and side, in run, jump, guard, attack, signature, slide, dodge, mobility, Surge and idle poses. |
+| `joints.cjs [engine]` | Anatomy check: through every move, the worst forearm turn (supination/pronation), wrist bend and tilt, elbow and knee bend per joint. |
 | `mobile.cjs` | Phone and tablet viewports. |
 
 `harness.ts` is the page these scripts load: the game's own `ArenaView` and `Match` with a spectator camera. `page.js` adds placement and contact-sheet helpers. Set `NOBUILD=1` to reuse the last build. Guard G3 (the golden replay) is part of `npm test`.
