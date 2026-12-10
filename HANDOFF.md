@@ -167,3 +167,12 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Earth: visible amber eyes over the respirator.
 - Fire: split orange-and-black bob, narrower head.
 - Verified in real matches in WebKit and Chromium against the package's `Approved roster.html` (front and profile): `docs/art/heads-approved-*.png`. The `EYES` table stays in `celHeads.ts`.
+
+## Milestone 2 part 2 (2026-12-10, commit 51d5e3d, deployed)
+- Gloves (src/celGloves.ts): blocky snowboard gloves, per-fighter vibrant palettes (Air mint, Water violet, Earth lime, Fire flare yellow).
+- Air's chest harness rebuilt as flat straps following the shell, crossing at a centred buckle.
+- Toon shading v2 (celSculpt): per-panel normals, horizon-tinted rim light (celRim, set in court.ts look()).
+- Spring bones: hems for all four, Water's face locks, Fire's bob; rebuilt in setArtwork. New celSculpt addBone/setHang.
+- Checks: npm test 74 pass, golden replay unchanged, poses.cjs signatures unchanged (Chromium + WebKit), real.cjs 60 fps both engines, no console errors.
+- Evidence: docs/audit/evidence/m2-part2/.
+- Not done: clipping pass on garments (2.6). Open question for owner: world shadows imply a light direction opposite to the fighters' light (.40,.80,.50).
