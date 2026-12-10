@@ -108,3 +108,13 @@ Original stylized look for all four fighters, worked from the owner's reference 
 - `src/celHeads.ts`: heads ~10% smaller with a blended neck; headgear moved here (Air goggles, Water raked band with fin, Earth slab headphones with boom mic, Fire ember headband with tails); flame crest ponytail for Fire, swept locks for Air, cuffed buns for Water.
 - Eyes: `EYES` table holds the 10 reviewed styles (`docs/art/eye-options.png`); the game uses `EYE=4`, "Element glow", enlarged (solid element-coloured iris, highlight, liner wing). A rounder variant was tried and rejected.
 - Renders: `docs/art/roster-stylized-v4.png`, `heads-stylized.png`, `eyes-glow.png`.
+
+## Approved heads (December 10)
+
+AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch against 1811d16). It replaces the Element glow heads for Air, Water and Fire; Earth keeps its amber glow eyes under a brow rail.
+
+- Air: round navy beanie, flared side and nape spikes, ivory nose bandage, defined chin, raised teal collar with an offset zipper (`celRoster.ts`).
+- Water: asymmetric buns, turquoise stripe on the viewer's left, blue on the right.
+- Earth: visible amber eyes over the respirator.
+- Fire: split orange-and-black bob, narrower head.
+- Verified in real matches in WebKit and Chromium against the package's `Approved roster.html` (front and profile): `docs/art/heads-approved-*.png`. The `EYES` table stays in `celHeads.ts`.

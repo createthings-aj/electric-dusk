@@ -2,10 +2,9 @@ import * as T from 'three'
 import { celSculpt } from './celSculpt'
 import { surface } from './waterTailoring'
 
-const tones=['#a76e51','#c48361','#ae7657','#dd9e7a']
-const iris=['#594339','#443538','#573e2f','#704334']
+const tones=['#e1a071','#d69a6e','#ae7657','#e8a47f']
 const shirts=['#e5dcdc','#342d40','#35303b','#ad343e']
-const hairColors=['#2c252e','#292333','#29262f','#30232f']
+const hairColors=['#44332f','#192c39','#29262f','#241e25']
 const gauss=(x:number,r:number)=>Math.exp(-x*x/(r*r))
 const mix=T.MathUtils.lerp
 type EyeStyle={name:string,open:number,low:number,tilt:number,iris:number,irisV:number,pupil:number,glow?:boolean,shine?:boolean,liner:number,under:number,wing:number,lift:number,brow:number,browA:number,accent?:boolean,wide?:number,round?:number}
@@ -31,14 +30,42 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
   const {bind,bindNeck,add,ell,pipe,loft,box,setWarp}=sculpt
   const air=i===0,water=i===1,earth=i===2,fire=i===3
   const h=[50.25,48.25,49.25,47.75][i]-(earth?1.17:air?.52:.36)
-  const sx=[.95,.98,1.01,.95][i],sy=earth?.98:1.04
+  const sx=[.95,.98,1.01,.88][i],sy=earth?.98:1.04
   // Heads sit about 10% smaller than life so the oversized clothes dominate the silhouette.
   // The neck blends from full size into the smaller head, so nothing opens up at the collar.
   const pivot=h-4.5
   setWarp(v=>{if(v.y<=pivot)return;const t=Math.min(1,(v.y-pivot)/2),k=1-.1*t*t*(3-2*t);v.x*=k;v.z*=k;v.y=pivot+(v.y-pivot)*k})
   const skin=tones[i],hair=hairColors[i],ink='#332b38'
+  // A lock is a closed folded ribbon. Its two edges follow independent 3D paths
+  // from root to cut end, so it can turn from the scalp down around the cheek.
+  type LockRow=[number,number,number,number,number,number,number]
+  function lock(rows:LockRow[],color:string,depth=.25,facetColor?:string){
+    const positions:number[]=[],indices:number[]=[],facet:number[]=[]
+    for(const [l,y,z,r,ry,rz,rise] of rows){
+      positions.push(l,h+y,z,(l+r)*.5,h+(y+ry)*.5,(z+rz)*.5+rise,r,h+ry,rz,
+        r,h+ry,rz-depth,(l+r)*.5,h+(y+ry)*.5,(z+rz)*.5-depth,l,h+y,z-depth)
+    }
+    for(let row=1;row<rows.length;row++){
+      for(let k=0;k<6;k++){
+        const a=(row-1)*6+k,b=(row-1)*6+(k+1)%6
+        const faces=facetColor&&k===1?facet:indices
+        faces.push(a,a+6,b,b,a+6,b+6)
+      }
+    }
+    for(let k=1;k<5;k++){
+      const e=(rows.length-1)*6
+      indices.push(0,k,k+1,e,e+k+1,e+k)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    g.setIndex([...indices,...facet]);g.computeVertexNormals()
+    if(facetColor){
+      const lit=g.clone();lit.setIndex(facet);add(lit,facetColor)
+    }
+    g.setIndex(indices);add(g,color)
+  }
   // The same continuous skin spans chest, cervical joint, and jaw throughout a strike.
-  const width=earth?2.24:1.59, underJaw=earth?2.00:width
+  const width=earth?2.24:1.59
   bindNeck(h-8.7,h-5.0,h-1.95)
   loft([[h-9.1,0,-.32,width*2.57,width*1.94],[h-7.65,0,-.27,width*2.36,width*1.67],
     [h-6.4,0,-.25,width*1.72,width*1.32],[h-5.5,0,-.22,width*1.25,width*1.09],
@@ -51,7 +78,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
   bind('Head')
   // Continuous cranial volume. The lower face comes forward at the chin and
   // recedes under the cheekbone; the brow and nose are part of the same surface.
-  const jaw=fire?.91:water?.94:1
+  const jaw=earth?1.07:fire?.87:water?.85:1.02
   const profile=[
     [-3.55,.08,.14,.67],[-3.41,1.0*jaw,1.22,.57],[-3.04,1.62*jaw,1.84,.42],[-2.52,2.13*jaw,2.31,.27],
     [-1.70,2.59*jaw,2.64,.11],[-.70,2.91,2.86,.03],[.30,3.04,2.96,-.06],[1.22,3.08,3.02,-.13],
@@ -64,30 +91,45 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     const u=Math.max(0,Math.min(1,(y-profile[k][0])/(profile[k+1][0]-profile[k][0])))
     return curve.getPoint((k+u)/(profile.length-1))
   }
+  const bridgeDepth=air?.35:water?.29:earth?.31:.57
+  const tipDepth=air?.39:water?.33:earth?.48:.73
   function relief(x:number,y:number){
-    return .31*gauss(x,.48)*gauss(y+.14,1.00)+.48*gauss(x,.64)*gauss(y+.66,.51)
+    return bridgeDepth*gauss(x,earth?.48:.44)*gauss(y+.14,1.00)+tipDepth*gauss(x,earth?.64:.55)*gauss(y+.66,air||water?.62:.51)
       +.085*gauss(Math.abs(x)-.42,.34)*gauss(y+.78,.28)+.12*gauss(Math.abs(x)-1.55,.81)*gauss(y+.56,.64)
       -.12*gauss(Math.abs(x)-1.30,.96)*gauss(y-.46,.43)+.14*gauss(x,1.12)*gauss(y+1.58,.43)
       +.17*gauss(x,1.12)*gauss(y+2.54,.59)
+      +(air?.61:water?.49:0)*gauss(x,air?1.54:1.28)*gauss(y+2.85,.59)
   }
   function point(a:number,y:number,gap=0):P {
     const r=shell(y),co=Math.cos(a),sn=Math.sin(a)
     const x=r.x*sn,z=r.z+r.y*co+Math.max(0,co)**4*relief(x,y)
-    return [sx*(x+gap*sn),h+sy*y,z+gap*co]
+    const chinDrop=(air?.22:water?.19:0)*Math.max(0,co)**2*gauss(y+3.06,.54)
+    return [sx*(x+gap*sn),h+sy*(y-chinDrop),z+gap*co]
   }
   function face(x:number,y:number,gap=.04):P {
     const a=Math.asin(T.MathUtils.clamp(x/shell(y).x,-.99,.99))
     return point(a,y,gap)
   }
-  add(surface(84,62,(u,v)=>point((u-.5)*Math.PI*2,mix(-3.55,4.01,v)),true),skin)
+  add(surface(air||water?64:36,air||water?38:22,(u,v)=>point((u-.5)*Math.PI*2,mix(-3.55,4.01,v)),true),skin)
+  if(earth){
+    for(const s of [-1,1])add(surface(2,2,(u,v)=>face(s*(1.42+.84*u),-.48-.90*v+.10*u,.115),s>0),'#946344')
+  }
   for(const s of [-1,1]){
-    ell([s*2.96*sx,h-.12,-.06],[.48,.71,.47],skin,[.08,0,-s*.13])
-    if(water){const x=s*3.06*sx;pipe([[x,h-.64,.27],[x+s*.10,h-1.72,.32],[x,h-1.84,-.52],[x,h-.67,-.53]],.125,'#eee6dd')}
+    if(earth){
+      ell([s*2.96*sx,h-.12,-.06],[.48,.71,.47],skin,[.08,0,-s*.13])
+    }else{
+      // The ear tips out at the helix and folds back into a dark concha.
+      ell([s*2.87*sx,h-.20,.02],[.60,.82,.49],skin,[.08,0,-s*.18])
+      ell([s*3.22*sx,h-.13,.26],[.21,.46,.22],air?'#a56746':'#8f583f',[.12,0,-s*.20])
+      pipe([[s*3.32*sx,h+.06,.28],[s*3.27*sx,h+.13,.37],[s*3.17*sx,h-.04,.49],
+        [s*3.22*sx,h-.31,.41]],.09,skin)
+    }
   }
     for(const s of [-1,1]){
-      const E=EYES[EYE]??EYES[0],full=earth?1.67:1.73,len=full*(E.wide??1),inner=(earth?.35:.40)+(full-len)/2
+      const E=earth?EYES[EYE]:{...EYES[1],iris:water?.235:.18,irisV:1,pupil:water?.15:.08,open:air?.55:water?.70:.83,shine:true,wing:.17,lift:water?.24:.15,liner:water?.27:air?.19:.14},full=earth?1.67:1.73,len=full*(E.wide??1),inner=(earth?.35:.40)+(full-len)/2
       const glow=['#8fd2ff','#2fe0d4','#ffb21c','#ff6a2a'][i]
-      const mid=(u:number)=>.45+.13*u+(fire?.10:water?.07:earth?-.035:0)*u+E.tilt*u
+      const naturalIris=air?'#4a93bf':water?'#392a28':'#61352d'
+      const mid=(u:number)=>earth?.45+.095*u:.40+(air?.17:water?.23:.27)*u
       const height=(u:number)=>Math.sin(Math.PI*u)**(E.round??.76)
       const top=(u:number)=>mid(u)+E.open*(earth?.27:air?.33:.36)*height(u)
       const bottom=(u:number)=>mid(u)-E.low*(earth?.15:.18)*height(u)
@@ -101,7 +143,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
           return eye(at,vc+(v-.5)*rad*vs,gap)
         },s>0),col)
       }
-      eyePatch(.45,E.iris,E.glow?glow:iris[i],.088,.5,E.irisV)
+      eyePatch(.45,E.iris,E.glow?glow:naturalIris,.088,.5,E.irisV)
       if(E.pupil)eyePatch(.45,E.pupil,'#241f2a',.104,.5,E.irisV*.9)
       if(E.shine)eyePatch(.40,.04,'#ffffff',.116,.7,.28)
       const strip=(fn:(u:number)=>number,w:number,col:string,gap:number)=>{
@@ -113,22 +155,29 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       const wing=(dy:number,col:string)=>add(surface(8,3,(u,v)=>face(s*(inner+len*(1+E.wing*u)),mid(1)+.06+dy+E.lift*u+(v-.5)*.2*(1-u),.124),s>0),col)
       if(E.wing)wing(0,ink)
       if(E.accent)wing(-.24,glow)
-      strip(u=>top(u)+(earth?.31:air?.36:.31)+.07*Math.sin(Math.PI*u)+(fire?.16:.04)*u+E.browA*(u-.5),(earth?.235:.165)*E.brow,hair,.084)
+      if(earth){
+        strip(u=>top(u)+.31+.07*Math.sin(Math.PI*u)+.04*u+E.browA*(u-.5),.235*E.brow,hair,.084)
+      }else{
+        // A blunt inner brow and peaked outer third give each face its expression.
+        add(surface(9,2,(u,v)=>{
+          const brow=air ? .59+.61*u+.12*Math.sin(Math.PI*u) : water ? .79+.42*u+.16*Math.sin(Math.PI*u) : .82+.25*u+.31*Math.sin(Math.PI*u)
+          return face(s*(.36+1.88*u),brow+v*(.31+.11*Math.sin(Math.PI*u))*(1-.75*u),.16)
+        },s>0),air?'#3d2928':'#30232a')
+      }
     }
-    {
-      // Different cuts preserve identity at gameplay distance: soft gaiter, folded
-      // scarf, rigid shop mask, and a narrow racing half-mask.
+    if(earth||fire){
+      // Earth has a rigid respirator; Fire wears a low racing mask.
       function cloth(u:number,v:number,gap=0):P{
-        const a=(u-.5)*2.92,side=Math.abs(Math.sin(a)),high= -.42+.50*side+.11*Math.cos(2*a)
-        const low=-3.30+.98*side, y=mix(low,high,v)
+        const a=(u-.5)*2.92,side=Math.abs(Math.sin(a)),high=earth?-.42+.50*side+.11*Math.cos(2*a):-.23-.82*side
+        const low=earth?-3.30+.98*side:-2.95+.61*side, y=mix(low,high,v)
         return point(a,y,.18+.37*gauss(a,.65)*gauss(y+1.23,1.4)+gap)
       }
-      const fabric=['#dbd9dc','#216f78','#494552','#482d3d'][i]
-      add(surface(48,16,(u,v)=>cloth(u,v),true),fabric)
+      const fabric=earth?'#494552':'#29252e'
+      add(surface(earth?24:14,earth?8:4,(u,v)=>cloth(u,v),true),fabric)
       // Roll the edges back into the face and wrap the retaining strap behind the ears.
       for(const v of [0,1]){
         add(surface(40,3,(u,k)=>cloth(u,v,-.25*k),v===0),fabric)
-        pipe(Array.from({length:19},(_,j)=>cloth(j/18,v,.025)),.065,shirts[i])
+        pipe(Array.from({length:19},(_,j)=>cloth(j/18,v,.025)),earth?.065:.038,earth?shirts[i]:'#39313b')
       }
       for(const s of [-1,1]){
         add(surface(28,3,(u,v)=>point(s*(1.45+1.52*u),-.77-.33*Math.sin(Math.PI*u)+.41*v,.125),s>0),fabric)
@@ -136,17 +185,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
         const panel=(start:number,end:number,base:(u:number)=>number,w:(u:number)=>number,gap:number,col:string)=>{
           add(surface(26,4,(u,v)=>cloth(.5+s*mix(start,end,u),base(u)+v*w(u),gap),s>0),col)
         }
-        if(air){
-          panel(.065,.47,u=>.28+.39*u,u=>.24*Math.sin(Math.PI*u)**.65,.097,'#f7f1e7')
-          for(let j=0;j<2;j++)panel(.11+.04*j,.425,u=>.33+.19*j+.27*u,u=>.106*Math.sin(Math.PI*u)**.65,.13,'#586370')
-        }else if(water){
-          for(let j=0;j<2;j++){
-            const arc=(u:number)=>.17+.27*j+.27*u+.09*Math.sin(Math.PI*u)
-            const w=(u:number)=>.23*Math.sin(Math.PI*u)**.66
-            panel(.018+j*.044,.480,arc,w,.098+j*.035,j?'#39969e':'#33878e')
-            panel(.018+j*.044,.480,u=>arc(u)+w(u)*.78,u=>w(u)*.22,.14+j*.035,j?'#a9e1d9':'#76cec9')
-          }
-        }else if(earth){
+        if(earth){
           const p=cloth(.50+s*.277,.53,.07),angle=s*.84
           const outward=(d:number):P=>[p[0]+Math.sin(angle)*d,p[1],p[2]+Math.cos(angle)*d]
           const housing=(r:number,d:number,depth:number,col:string)=>{
@@ -157,15 +196,52 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
           for(const k of [-1,0,1]){const q=outward(.47);q[1]+=k*.20;box(q,[k===0?.82:.67,.09,.07],'#d5a45a',[0,angle,0])}
           panel(.016,.11,u=>.19+.42*u,u=>.09*Math.sin(Math.PI*u),.11,'#ae895e')
         }else{
-          panel(.070,.48,u=>.23+.30*u,u=>.37*Math.sin(Math.PI*u)**.75,.088,'#682f43')
-          for(let k=0;k<3;k++){
-            const line=(u:number)=>.18+.18*k+.33*u+.05*u*u
-            panel(.075+k*.047,.325+k*.055,line,u=>.112*Math.sin(Math.PI*u)**.72,.12,'#f06157')
-            panel(.080+k*.047,.25+k*.055,u=>line(u*.72)+.02,u=>.037*Math.sin(Math.PI*u),.135,'#ffab72')
-          }
+          panel(.10,.46,u=>.21+.28*u,u=>.08*Math.sin(Math.PI*u),.055,'#332d36')
         }
       }
     }
+  if(air||water){
+    // A tapered shadow follows the side of the nose into the nostril.
+    add(surface(10,3,(u,v)=>{
+      const x=.10+.44*u
+      const lower=-.89+.06*u
+      const upper=lower+(.31+.17*u)*Math.sin(Math.PI*u)
+      return face(x,mix(lower,upper,v),.041)
+    },true),air?'#ac714e':'#aa704e')
+    const lipWidth=water?.77:.83
+    const lipLine=(t:number)=>-1.79+(water?.12:.035)*(1-Math.abs(t))-(water?.08:.025)*t
+    const lips=(lower:boolean,col:string)=>{
+      add(surface(12,3,(u,v)=>{
+        const t=2*u-1, w=(1-t*t)
+        const lift=lower?-(water?.23:.12)*w:(water?.18:.09)*w*(.75+.50*Math.abs(Math.sin(t*Math.PI)))
+        return face(t*lipWidth,lipLine(t)+lift*v,.11+.10*w*Math.sin(Math.PI*v))
+      },!lower),col)
+    }
+    lips(false,water?'#864e3e':'#b77c56')
+    lips(true,water?'#c37b57':'#d09465')
+    add(surface(14,2,(u,v)=>{const t=2*u-1;return face(t*lipWidth,lipLine(t)+(v-.5)*.082*(1-t*t),.15)},true),'#50332d')
+    for(const s of [-1,1]){
+      add(surface(7,2,(u,v)=>face(s*(.15+.34*u),-.91+.085*u+(v-.5)*.11*Math.sin(u*Math.PI),.045),s>0),'#664334')
+    }
+    if(air){
+      // Bandage flattens against the cheeks and folds up over the nose bridge.
+      const bandage=(u:number,v:number,gap:number):P=>{
+        const end=Math.max(0,(Math.abs(u-.5)-.42)/.08)
+        const x=(u-.5)*2.42
+        return face(x,-.32+.18*x-.095*Math.abs(x)+(v-.5)*(.54-.14*end),gap)
+      }
+      add(surface(24,4,(u,v)=>bandage(u,v,.043),true),'#e8e3d8')
+      add(surface(12,4,(u,v)=>bandage(.33+.34*u,.07+.86*v,.053),true),'#f7f3e6')
+    }else{
+      // Two painted strokes follow the cheeks around the face.
+      for(const side of [-1,1]){
+        add(surface(16,3,(u,v)=>{
+          const center=-1.06+.78*u+.13*Math.sin(Math.PI*u)
+          return face(side*(2.86-2.02*u),center+(v-.5)*(.24+.24*Math.sin(Math.PI*u)+.10*u),.115)
+        },side<0),side<0?'#37bfae':'#278dce')
+      }
+    }
+  }
   // Close-fitting, continuous cap with a shaped hairline instead of a separate ball on the forehead.
   function cap(u:number,v:number,gap=0):P{
     const a=(u-.5)*Math.PI*2,front=Math.max(0,Math.cos(a)),side=Math.abs(Math.sin(a))
@@ -174,21 +250,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     const y=mix(hairline,4.0,v)
     return point(a,y,.14+.14*Math.sin(Math.PI*v)+gap)
   }
-  add(surface(72,22,cap,true),earth?'#54434a':hair)
-  // Broader ink shapes follow the swept hairline, catching the upper band of light.
-  for(const side of [-1,1]){
-    for(let j=0;j<(earth?0:3);j++){
-      const start=.5+side*(.092+.062*j)
-      add(surface(4,25,(u,v)=>{
-        const a=start+side*(.16*v+.012*Math.sin(Math.PI*v)*(u-.5))
-        return cap(a,.085+.75*v,.052)
-      },true),j===1?'#50404b':'#403542')
-    }
-    if(!earth){
-      const x=sx*side*2.69
-      ell([x,h+.29,-.54],[.56,.98,.81],hair,[.23,0,-side*.28])
-    }
-  }
+  if(earth)add(surface(30,10,cap,true),'#54434a')
   if(earth){
     // Six cornrows follow the actual scalp and gather at a single cuff below the crown.
     const crown=new T.Vector3(0,h,-.27)
@@ -238,39 +300,193 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       pipe(pts,.18,k%2?'#4e3a40':'#43333c')
     }
   }else if(air){
-    // Group the twists into broad, swept-back locks with tapered tips.
-    for(let j=0;j<10;j++){
-      const a=(j/10)*Math.PI*2+.43, x=Math.sin(a),z=Math.cos(a),k=j%3
-      const root:P=[x*1.49,h+2.86+.24*z,z*1.36-.32]
-      const mid:P=[x*2.0+.20,h+4.3+.23*k,z*1.7-1.7]
-      const end:P=[x*(2.3+.13*k)+.54,h+5.0+.4*k+.27*z,z*1.6-4.1]
-      ell(mid,[.67,.96,.71],j%4?hair:'#41333c',[.11,-.26,-.32*x])
-      pipe([root,mid,end],.6,hair);ell(end,[.42,.4,.42],j%3?hair:'#a9c4ea')
+    // Short hair is visible between the ear and the tilted cuff.
+    const fade=(u:number,v:number,gap=0):P=>{
+      const a=(u-.5)*2*Math.PI,c=Math.cos(a)
+      const y=mix(-.85+2.54*Math.max(0,c)**1.48,.72+.87*c+.18*Math.sin(a),v)
+      return point(a,y,.055+gap)
+    }
+    add(surface(28,7,fade,true),'#8b7971')
+    for(const side of [-1,1]){
+      for(let row=0;row<3;row++)for(let j=0;j<7;j++){
+        const a=.5+side*(.125+.013*j+.005*(row%2))
+        const level=.037+.061*row+.012*Math.sin(j*7)
+        add(surface(2,1,(u,v)=>fade(a+.0022*u+.0008*v,level+.018*v,.025),true),'#685953')
+      }
+    }
+    // Seat the crown inside the angled cuff. Its elliptical sections close
+    // concentrically so the profile stays round from every viewing angle.
+    add(surface(40,12,(u,v)=>{
+      const azimuth=2*Math.PI*u, elevation=v*Math.PI/2
+      const radius=Math.cos(elevation), rise=Math.sin(elevation)
+      const brimTilt=.85*Math.cos(azimuth)+.36*Math.sin(azimuth)
+      return [3.16*radius*Math.sin(azimuth),
+        h+2.43+3.00*rise+brimTilt*radius,
+        -.20+3.11*radius*Math.cos(azimuth)]
+    },true),'#303254')
+    // Two nested banks of knit. Each rib turns with the cuff; none face the
+    // camera directly except when the fighter looks straight ahead.
+    function knit(tier:number){
+      const cuff=(u:number,v:number,gap=0):P=>{
+        const a=u*2*Math.PI,c=Math.cos(a)
+        const bottom=(tier?1.87:.37)+.85*c+.36*Math.sin(a)
+        const roll=Math.sin(Math.PI*v)
+        const r=(tier?3.25:3.35)+.095*roll-.035*v
+        const d=(tier?3.19:3.32)+.075*roll-.035*v
+        return [(r+gap)*Math.sin(a),h+bottom+(tier?1.06:1.56)*v,-.20+(d+gap)*c]
+      }
+      add(surface(40,4,(u,v)=>cuff(u,v),true),tier?'#393959':'#3c3c63')
+      const ribCount=tier?26:28
+      for(let j=0;j<ribCount;j++){
+        add(surface(2,4,(u,v)=>cuff((j+.14*u+.12*v)/ribCount,v,.021),true),'#25273f')
+      }
+      for(const v of [0,1]){
+        add(surface(40,1,(u,k)=>cuff(u,v,-.46*k),v===1),'#232238')
+      }
+    }
+    knit(1);knit(0)
+
+    // Each tuft starts under the cuff and opens into a folded blade.
+    // Leave a gap at the ears between the temple locks and the nape.
+    const tufts=[
+      // Angle, root half-width, middle drop, outward flare, sweep, tip lift.
+      [.82,.37,1.34,.38,-.13,.08], [1.10,.58,1.47,1.17,-.16,.36],
+      [1.40,.61,.87,2.42,.06,1.50], [1.65,.65,1.25,2.26,-.13,.44],
+      [1.90,.66,1.86,2.02,.12,-.18], [2.18,.73,2.19,2.24,.24,.38],
+      [2.48,.77,1.82,2.28,.28,1.44], [2.78,.76,2.54,1.88,.18,.32],
+      [3.10,.79,2.30,1.68,.14,-.13]
+    ]
+    for(const side of [-1,1]){
+      for(const [angle,width,length,flare,sweep,lift] of tufts){
+        // Offset the rear parting so the two centre tips do not coincide.
+        if(side===1 && angle>3)continue
+        const a=side*angle, rim=.37+.85*Math.cos(a)+.36*Math.sin(a)
+        const rows=[[0,.15,1,.02],[.48,-.48,.85,flare*.45],[1,-1,.018,flare]]
+        const tipLift=lift+side*.22*Math.sin(4*angle)
+        const g=surface(4,2,(u,v)=>{
+          const [progress,drop,taper,extension]=rows[Math.round(v*2)]
+          const th=a+side*sweep*progress
+          const tangent=width*taper*Math.sin(2*Math.PI*u)
+          const fold=Math.cos(2*Math.PI*u)
+          const ridge=taper*.40*fold
+          const thickness=taper*(.16+.54*Math.sin(Math.PI*progress))*fold
+          const radius=3.02+extension+ridge
+          return [radius*Math.sin(th)+tangent*Math.cos(th),
+            h+rim+length*drop+tipLift*progress**2+thickness,
+            -.20+radius*Math.cos(th)-tangent*Math.sin(th)]
+        })
+        add(g,angle<1.5?'#4a4051':angle<2.5?'#393342':'#413948')
+      }
     }
   }else if(water){
-    bind('Hair');ell([0,h+2.48,-3.23],[1.56,1.27,1.45],'#e9dfd4')
-    for(let j=0;j<3;j++){
-      bind(['Hair','Puff1','Puff2'][j]);const x=-j*.92,y=h+3.37-j*4.17,z=-5.92-j*2.22,r=3.19+j*.13
-      ell([x,y,z],[r,r*1.04,r*.97],hair,[.08,.14,.20])
-      pipe(Array.from({length:9},(_,k)=>{const a=k/8*Math.PI*2;return [x+r*1.03*Math.cos(a),y-r*.55,z+r*1.0*Math.sin(a)] as P}),.3,'#0bb9bf')
-      for(const a of [.15,1.9,3.65]){
-        const pts:P[]=Array.from({length:7},(_,k)=>{const t=.42+k*.18,phi=a+.1*k;return [x+r*Math.sin(t)*Math.cos(phi),y+r*1.045*Math.cos(t),z+r*.97*Math.sin(t)*Math.sin(phi)]})
-        pipe(pts,.09,'#4b4054')
+    bind('Head')
+    // The hairline, fringe and tendrils meet on the same cranial shell.
+    const skull=(u:number,v:number):P=>{
+      const a=(u-.5)*Math.PI*2,c=Math.cos(a),start=-1.73+3.26*Math.max(0,c)**.75
+      const y=mix(start,4.0,v),r=point(a,y,.18+.20*Math.sin(Math.PI*v))
+      r[1]+=.28*v;return r
+    }
+    add(surface(24,10,skull,true),'#1c3141')
+    for(const side of [-1,1]){
+      const high=side<0
+      const cx=side*(high?4.54:4.18),cy=high?4.32:-.32,cz=high?-1.20:-1.07
+      const ry=high?2.91:2.23
+      // A flared tie intersects the hair at both ends. Its axis runs from the
+      // parietal ridge to the bun so the bun also stays attached in profile.
+      const root=new T.Vector3(side*2.05,h+(high?2.64:.86),-.65)
+      const target=new T.Vector3(cx,h+cy,cz),axis=target.clone().sub(root).normalize()
+      const cross=new T.Vector3(0,0,1).cross(axis).normalize(),up=axis.clone().cross(cross)
+      const section=(length:number,radius:number,angle:number,depth=1):P=>{
+        const center=root.clone().addScaledVector(axis,length)
+        center.addScaledVector(cross,radius*Math.cos(angle)).addScaledVector(up,radius*depth*Math.sin(angle))
+        return [center.x,center.y,center.z]
       }
+      const tie=(u:number,v:number):P=>section(.07+1.12*v,1.01+.17*Math.sin(v*Math.PI),2*Math.PI*u)
+      add(surface(12,3,tie,true),'#223b41')
+      add(surface(12,3,(u,v)=>section(.19+.73*v,1.26+.065*Math.sin(Math.PI*v),2*Math.PI*u),true),'#75dbb6')
+      // The coiled volume grows outward from a pinched root. The first ring
+      // ends inside the tie rather than intersecting and concealing its sides.
+      const extent=high?5.24:4.45
+      const rings=[[.17,.80],[.29,1.54],[.47,ry*.94],[.70,ry],[.88,ry*.75],[1,.35]]
+      const bun=(u:number,v:number,gap=0):P=>{
+        const t=v*(rings.length-1),j=Math.min(rings.length-2,Math.floor(t))
+        const length=mix(rings[j][0],rings[j+1][0],t-j)*extent
+        const radius=mix(rings[j][1],rings[j+1][1],t-j)
+        const a=u*2*Math.PI+1.32*v+.24*side
+        const f=1+.112*Math.cos(4*a-2.90*v)+.05*Math.sin(3*a+.78*v)
+        return section(length,radius*f+gap,a,high?.86:.89)
+      }
+      add(surface(14,10,bun,true),'#274154')
+      add(surface(10,1,(u,v)=>section(extent,.35*(1-v),u*2*Math.PI+1.32+.24*side),true),'#294659')
+      // Broad facets travel around the roll and taper into the elastic.
+      for(let k=0;k<3;k++){
+        const start=k/3+(high?.03:.12)
+        add(surface(3,8,(u,v)=>{
+          const crest=Math.sin(Math.PI*v)
+          return bun(start+.22*v+.042*crest+.095*u*crest,.03+.94*v,.055)
+        },true),k===1?'#172c3b':'#203543')
+      }
+      // A narrow tail sits behind the exposed ear and tapers toward the neck.
+      if(high)lock([[-2.97,1.30,-.56,-2.38,1.51,-.83,.07],[-3.01,-1.33,-1.17,-2.36,-1.23,-1.23,.12],
+        [-3.37,-3.49,-1.45,-2.70,-3.28,-1.50,.04]],'#1d3544')
+    }
+    // Each front section widens from the part and bends forward with the skull.
+    for(const [j,[l,r,low]] of [[-2.40,-1.67,1.15],[-1.64,-.72,1.48],[-.68,.22,1.61],[.27,1.10,1.42],[1.15,2.10,1.05]].entries()){
+      const z=(x:number)=>3.29-.19*x*x
+      lock([[l*.27,4.26,-.30,r*.26,4.26,-.25,.05],
+        [l*.75,3.60,1.69-.08*l*l,r*.75,3.58,1.68-.08*r*r,.12],
+        [l*.96,2.51,z(l)-.20,r*.96,2.44,z(r)-.18,.12],
+        [l,low,z(l),r,low-.12,z(r),.06]],j%2?'#243c4e':'#203747',.26)
+    }
+    for(const side of [-1,1]){
+      const makeRow=(inner:number,outer:number,y:number,zi:number,zo:number,end=0):LockRow=>
+        side<0?[-outer,y+end,zo,-inner,y,zi,.13]:[inner,y,zi,outer,y+end,zo,.13]
+      lock([makeRow(.80,1.26,4.02,.64,.32),makeRow(1.67,2.44,2.69,2.32,1.58),
+        makeRow(2.03,2.81,1.08,2.81,1.96),makeRow(2.04,2.69,-2.55,2.68,1.92),
+        makeRow(2.36,2.43,side<0?-4.65:-5.23,2.35,2.20,.15)],'#203847',.34)
     }
   }else{
-    bind('Hair')
-    ell([0,h+2.6,-2.92],[1.51,1.28,1.22],'#efe2d6')
-    for(let j=0;j<7;j++){
-      const a=j*2.399,x=Math.sin(a),y=Math.cos(a)
-      const curve=new T.CatmullRomCurve3([new T.Vector3(x*.52,h+2.74+y*.46,-3.34),new T.Vector3(x*1.5,h+4.9+y*.9,-4.9),new T.Vector3(x*2.2,h+6.6+y*1.5,-6.2),new T.Vector3(x*2.6,h+8.2+y*1.8,-7.4-j%3*.6)])
-      const strand=(u:number,v:number,gap=0):P=>{
-        const c=curve.getPoint(v),r=.05+(1-v)**.63*(.62+.61*Math.sin(Math.PI*v))
-        const th=u*Math.PI*2
-        return [c.x+(r+gap)*Math.cos(th),c.y+(r*.73+gap)*Math.sin(th),c.z]
-      }
-      add(surface(12,16,strand),hair)
-      if(j%2===0)add(surface(5,14,(u,v)=>strand(.12+.14*u,.32+.66*v,.035)), j%4?'#ff7a2a':'#e23b3b')
+    bind('Head')
+    // The back and sides of the bob hold their width below the cheeks. Each
+    // cut panel has a distinct hem and turns under the next at the crown.
+    const bob=(a:number,v:number,hem:number,gap=0):P=>{
+      const levels=[[.28,4.60,-.39,.13,.17],[.18,4.09,-.36,1.68,1.84],
+        [.10,3.02,-.27,2.92,2.83],[.04,1.30,-.21,3.39,3.10],
+        [0,-.65,-.13,3.60,3.10],[-.04,hem,-.10,3.80,2.99]]
+      const t=v*(levels.length-1),j=Math.min(levels.length-2,Math.floor(t))
+      const [x,y,z,r,d]=levels[j].map((p,k)=>mix(p,levels[j+1][k],t-j))
+      return [x+(r+gap)*Math.sin(a),h+y,z+(d+gap)*Math.cos(a)]
+    }
+    const hem=(a:number)=>-3.12+.23*Math.cos(4*a+.18)
+    add(surface(28,5,(u,v)=>{const a=.65+u*(2*Math.PI-1.50);return bob(a,v,hem(a))}),'#29232b')
+    // Scalp underneath the asymmetric front part, as seen from above and behind.
+    add(surface(24,5,(u,v)=>{
+      const a=u*2*Math.PI,front=Math.max(0,Math.cos(a)),p=bob(a,.53*(1-v),1.40)
+      p[2]-=.72*front;p[1]-=.26*front;return p
+    },true),'#2e252d')
+    for(let j=0;j<12;j++){
+      const a=.68+j*.39,w=.41,low=-3.31+(j%3)*.23
+      add(surface(3,5,(u,v)=>bob(a+w*u,v,low+.21*(u-.5),.13+.09*Math.sin(Math.PI*u))),'#302830')
+    }
+    // Near temple: two blunt locks frame the visible eye and clear the glasses.
+    lock([[-.83,4.38,.40,.09,4.51,.67,.15],[-2.12,2.98,1.60,-1.01,3.33,2.29,.24],
+      [-2.75,.73,1.99,-1.97,1.44,2.59,.18],[-3.00,-2.86,2.09,-2.27,-3.18,2.68,.06]],'#342b33',.35)
+    lock([[-1.10,4.14,-.08,-.61,4.39,.51,.10],[-2.89,2.31,.89,-2.12,2.86,1.61,.20],
+      [-3.45,.15,1.09,-2.76,.55,1.80,.17],[-3.67,-2.69,.98,-2.99,-2.79,1.91,.10]],'#2a232b',.36)
+    lock([[-.72,4.38,.54,-.13,4.62,.40,.08],[-1.73,3.44,2.02,-.15,3.75,2.25,.15],
+      [-2.18,1.43,2.44,-.28,2.98,2.94,.10]],'#2c252c',.28,'#30282f')
+    // Orange section starts at the crown seam. Its inner edge crosses the far
+    // brow; its outer edge turns away around the temple and flares at the hem.
+    lock([[-.24,4.70,.29,.46,4.67,-.30,.06],[-.03,4.01,2.20,2.06,3.83,1.18,.29],
+      [.26,2.52,3.26,3.18,2.42,1.86,.34],[.60,.48,3.63,3.50,.35,2.02,.37],
+      [1.20,-3.00,3.48,3.92,-2.48,1.98,.25]],'#fa7628',.42,'#e95d20')
+    lock([[.44,4.64,-.31,.63,4.40,-.55,.04],[2.03,3.81,1.15,2.43,3.25,.22,.09],
+      [3.13,2.37,1.74,3.43,1.62,.73,.09],[3.47,.32,1.98,3.91,-.40,.73,.11],
+      [3.88,-2.48,1.93,4.23,-2.01,.68,.05]],'#d7511e',.28)
+    for(let k=0;k<2;k++){
+      const y=h+2.71-k*.44
+      pipe([[-2.50,y,1.96],[-2.03,y-.09,2.34],[-1.54,y-.19,2.63]],.112,'#49333c')
+      pipe([[-2.49,y+.045,2.02],[-2.04,y-.045,2.41],[-1.56,y-.15,2.69]],.09,'#ed374b')
     }
   }
   headgear(sculpt,i,h)
@@ -279,44 +495,69 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
 
 /** Each fighter's headgear, read from across the arena (docs/art/style-brief.md). Angular, oversized. */
 function headgear(sculpt:ReturnType<typeof celSculpt>,i:number,h:number){
-  const {bind,ell,pipe,box}=sculpt
-  const night='#2b2f40'
-  const loop=(y:number,z:number,rx:number,rz:number,r:number,col:string)=>pipe(Array.from({length:13},(_,k)=>{const a=k/12*Math.PI*2;return [rx*Math.cos(a),y,z+rz*Math.sin(a)] as P}),r,col)
+  const {bind,pipe,box}=sculpt
   bind('Head')
-  if(i===0){
-    // Flight goggles, big and tipped back on the brow.
-    loop(h+2.2,-.2,3.3,3.25,.34,night)
+  if(i===2){
+    // Earth: tall industrial slabs, a wider arch, and front-facing vent blocks.
+    pipe([[-3.7,h+.4,0],[-3.45,h+3.4,-.1],[-1.8,h+5.0,-.2],[0,h+5.3,-.2],[1.8,h+5.0,-.2],[3.45,h+3.4,-.1],[3.7,h+.4,0]],.55,'#282436')
     for(const s of [-1,1]){
-      ell([s*1.45,h+2.55,2.7],[1.6,1.22,.6],night,[-.35,0,0])
-      ell([s*1.45,h+2.6,2.98],[1.24,.92,.4],'#8fd8ff',[-.35,0,0])
-      box([s*1.0,h+2.95,3.2],[.55,.2,.1],'#ffffff',[-.35,0,s*.4])
+      box([s*3.55,h+.72,-.04],[1.72,4.10,3.38],'#f3aa22',[0,0,s*.06])
+      box([s*4.43,h+.72,-.04],[.38,2.76,2.36],'#282436',[0,0,s*.06])
+      box([s*4.65,h+.72,-.04],[.13,1.55,1.18],'#ffe3a1',[0,0,s*.06])
     }
-    box([0,h+2.5,3.05],[.7,.38,.4],'#b6b0bd',[-.35,0,0])
-  }else if(i===2){
-    // Studio headphones: slab cups, a thick band and a boom mic.
-    pipe([[-3.4,h+.4,0],[-3.25,h+3.1,-.1],[-1.8,h+4.6,-.2],[0,h+4.95,-.2],[1.8,h+4.6,-.2],[3.25,h+3.1,-.1],[3.4,h+.4,0]],.46,'#282436')
-    for(const s of [-1,1]){
-      box([s*3.35,h+.25,0],[1.3,3.2,3.0],'#f3aa22',[0,0,s*.06])
-      box([s*3.98,h+.25,0],[.3,2.2,2.0],'#282436',[0,0,s*.06])
-      box([s*4.15,h+.25,0],[.12,1.1,.9],'#ffe3a1',[0,0,s*.06])
-    }
+    // A raised brow rail frames the existing amber glow eyes without covering them.
+    box([0,h+1.59,3.01],[5.46,.24,.46],'#292735',[0,0,-.03])
+    box([0,h+1.78,3.24],[4.78,.10,.10],'#f3aa22',[0,0,-.03])
     pipe([[-3.6,h-.6,1.0],[-3.0,h-2.0,2.6],[-1.4,h-2.6,3.6]],.16,'#282436')
     box([-1.15,h-2.65,3.75],[.7,.45,.45],'#f3aa22')
   }else if(i===3){
-    // Ember headband with long tails snapping back in the wind.
-    loop(h+2.55,-.2,3.25,3.2,.34,'#ff8a3c')
-    box([0,h+2.65,3.0],[1.7,.9,.36],'#b6b0bd',[-.2,0,0])
-    box([0,h+2.65,3.17],[1.05,.4,.12],'#db3941',[-.2,0,0])
-    for(const s of [-1,1])pipe([[s*.5,h+2.5,-3.3],[s*1.5,h+2.2,-5.3],[s*2.2,h+2.7,-7.4],[s*3.4,h+2.0,-9.0]],.3,'#ff8a3c')
-  }else{
-    // Water: a raked aqua band, high at the brow and low at the nape, with a wave fin at the front.
-    pipe(Array.from({length:13},(_,k)=>{const a=k/12*Math.PI*2;return [3.3*Math.cos(a),h+2.1+.75*Math.sin(a),-.2+3.25*Math.sin(a)] as P}),.32,'#0bb9bf')
-    for(let k=0;k<3;k++)box([0,h+3.35+k*.55,2.75-k*.75],[.32,1.0-k*.15,1.1],k%2?'#45e9df':'#0bb9bf',[-.6-k*.25,0,0])
+    // Shallow curved lenses, set low enough to see the near eye above the rim.
+    for(const side of [-1,1]){
+      const lens=(size:number,gap:number,col:string)=>{
+        sculpt.add(surface(4,2,(u,v)=>{
+          const x=side*(1.18+(u-.5)*1.52*size)
+          return [x,h+.20+(v-.5)*.43*size-.065*x,3.38-.15*x*x+gap]
+        },side>0),col)
+      }
+      lens(1.0,.05,'#e5d7d4');lens(.78,.089,'#91333a')
+      pipe([[side*1.95,h+.20-side*.12,2.89],[side*2.46,h+.26,2.50],[side*2.96,h+.35,1.10]],.072,'#b9adb4')
+    }
+    pipe([[-.49,h+.28,3.40],[0,h+.36,3.52],[.49,h+.24,3.40]],.067,'#d3c6c6')
+  }else if(i===1){
+    // The scarf crosses itself under the chin in broad diagonal folds.
+    const scarf=(u:number,v:number):P=>{
+      const a=2*Math.PI*u,r=mix(3.38,3.10,v)+.28*Math.sin(Math.PI*v)
+      return [Math.sin(a)*r,h-5.91+1.95*v+.62*Math.sin(a+.18)-.25*Math.cos(2*a),
+        -.23+Math.cos(a)*(r*.89)]
+    }
+    sculpt.add(surface(20,5,scarf,true),'#292943')
+    // Overlapping diagonal fold across the front of the indigo neckerchief.
+    sculpt.add(surface(14,3,(u,v)=>{
+      const a=(u-.5)*.64, t=.12+.65*u+v*.18*Math.sin(Math.PI*u)
+      const [x,y,z]=scarf(a,t)
+      return [x*1.075,y-.08*Math.sin(Math.PI*u),z*1.075]
+    },true),'#3c3c59')
+    sculpt.add(surface(14,1,(u,v)=>{const [x,y,z]=scarf(u,1);return [x*(1-.36*v),y-.51*v,z*(1-.36*v)]},true),'#202233')
+    sculpt.add(surface(10,2,(u,v)=>{const a=(u-.5)*.68,t=.22+.28*u+v*.18*Math.sin(Math.PI*u)
+      const [x,y,z]=scarf(a,t);return [x*1.022,y,z*1.022]},true),'#42425e')
   }
 }
 
 export function maskPalette(model:ReturnType<ReturnType<typeof celSculpt>['finish']>,i:number){
 
+  if(i!==2){
+    // The garment ink is several nose-tape thicknesses wide at this scale.
+    // Keep it around the clothes and taper to a pen line on the facial features.
+    const outline=model.shell.material
+    const previous=outline.onBeforeCompile.bind(outline)
+    const lower=([50.25,48.25,49.25,47.75][i]-5)*.035
+    outline.customProgramCacheKey=()=>'portrait-ink-'+i
+    outline.onBeforeCompile=(shader,renderer)=>{
+      previous(shader,renderer)
+      shader.vertexShader=shader.vertexShader.replace('normal*.0055',
+        'normal*mix(.0055,.0017,smoothstep('+lower.toFixed(4)+','+(lower+.028).toFixed(4)+',position.y))')
+    }
+  }
   const base=model.material.onBeforeCompile.bind(model.material)
   const color=new T.Color(tones[i])
   model.material.customProgramCacheKey=()=> 'face-palette-'+i
