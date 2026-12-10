@@ -6,7 +6,8 @@ import { Match, empty } from '../src/sim'
 import { rules, styles, kits } from '../src/tuning'
 import { areaName, bounds, pads } from '../src/district'
 import { groundWaypoint } from '../src/navigation'
-import { segmentBox, spawns, supplies, solids, contains } from '../src/level'
+import { segmentBox, spawns, supplies, solids, contains, useMap, signalWorks } from '../src/level'
+import { maps } from '../src/maps'
 import fixture from './release-anchors.json'
 
 // Sampled at the approved clip release frames by the live Three.js rig loader.
@@ -899,4 +900,70 @@ for (const difficulty of [0, 1, 2])
     assert(high === rules.limit || m.remaining === 0)
     console.log('   ' + m.time.toFixed(1) + 's / ' + m.fighters.map((a) => a.score).join('–'))
   })
+
+check('the Express hits a fighter left on the track and credits the rival who hit them last', () => {
+  useMap(maps[1])
+  try {
+    const m = new Match(0, 1, anchors)
+    m.bot = () => empty()
+    const victim = m.fighters[1], rival = m.fighters[2]
+    m.fighters.forEach((a) => (a.safe = 0))
+    victim.p.set(0, 0, 0)
+    rival.p.set(-10, 0, -15)
+    victim.hp = 30
+    victim.lastHitBy = rival.id
+    while (m.time < 25.9) {
+      victim.p.set(0, 0, 0)
+      victim.lastHitAt = m.time
+      m.tick(empty())
+    }
+    assert(m.events.some((e) => e.type === 'trainWarn'))
+    assert(m.events.some((e) => e.type === 'frag' && e.who === rival.id && e.other === victim.id && e.text === 'Express'))
+  } finally {
+    useMap(signalWorks)
+  }
+})
+
+for (const def of maps.slice(1)) {
+  check(def.name + ': spawns, start and pickups stand clear of walls and on a surface', () => {
+    useMap(def)
+    try {
+      const inside = (x: number, y: number, z: number, r: number) =>
+        def.solids.some((b) => contains(b, x, z, r) && y < b.top - 0.02 && y + rules.height > b.base + 0.02)
+      const resting = (x: number, y: number, z: number) =>
+        y === 0 || def.solids.some((b) => contains(b, x, z, 0) && Math.abs(b.top - y) < 0.02)
+      for (const [x, z, y = 0] of def.spawns) assert(!inside(x, y, z, rules.radius) && resting(x, y, z), 'spawn ' + [x, z, y])
+      const [sx, sy, sz] = def.start
+      assert(!inside(sx, sy, sz, rules.radius) && resting(sx, sy, sz), 'start')
+      for (const p of def.supplies) assert(!inside(p.x, p.y, p.z, 0.2) && resting(p.x, p.y, p.z), 'supply ' + [p.x, p.y, p.z])
+      for (const lane of def.lanes) for (const [x, y, z] of lane) assert(!inside(x, y, z, rules.radius) && resting(x, y, z), 'lane ' + [x, y, z])
+      assert(Number.isInteger(def.bounds.x) && Number.isInteger(def.bounds.z))
+    } finally {
+      useMap(signalWorks)
+    }
+  })
+  check(def.name + ': its event runs and bots finish a match', () => {
+    useMap(def)
+    try {
+      const m = new Match(0, 1, anchors)
+      assert(m.fighters.every((a) => !def.solids.some((b) => contains(b, a.p.x, a.p.z, 0.2) && a.p.y < b.top - 0.02 && a.p.y + rules.height > b.base)))
+      let fired = false
+      while (!m.ended) {
+        m.tick(empty())
+        fired ||= m.mapState.active
+        for (const a of m.fighters) assert(Number.isFinite(a.p.x + a.p.y + a.p.z) && a.p.y > -1 && a.p.y < 40)
+      }
+      assert(fired, 'map event never ran')
+      assert(m.events.some((e) => e.type === 'frag'))
+      const high = Math.max(...m.fighters.map((a) => a.score))
+      assert(high === rules.limit || m.remaining === 0)
+      const climbed = new Set<number>()
+      console.log('   ' + m.time.toFixed(1) + 's / ' + m.fighters.map((a) => a.score).join('–') + ' / KOs by the map ' +
+        m.events.filter((e) => e.type === 'frag' && e.who === e.other).length)
+      void climbed
+    } finally {
+      useMap(signalWorks)
+    }
+  })
+}
 console.log(passed + ' checks passed')
