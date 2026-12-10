@@ -4,7 +4,29 @@ The game was renamed from Electric Dusk to **Rift Riot** on December 9, 2026. Th
 
 [Play the game](https://createthings-aj.github.io/electric-dusk/) · [Source](https://github.com/createthings-aj/electric-dusk) · [Build and deploy history](https://github.com/createthings-aj/electric-dusk/actions/workflows/pages.yml)
 
-## Current checkpoint · December 9, 2026 (Pacific time)
+## Current checkpoint · December 10, 2026, 1:00 PM (Pacific time) · audit Milestone 1 live
+
+The owner approved `docs/audit/AUDIT-PLAN.md`. Phones get a "Grab a keyboard!" screen instead of touch controls. Live at riftriot.online (Worker version 7ac2cb6b), commits b272d2e and 7997cdb.
+
+- **Safety net:** `npm test` now includes a golden replay (`tests/golden-replay.json`). It hashes a seeded four-bot match on each map tick by tick against the approved build fec7985, so any change to movement or move timing fails. Rerecord it only for an approved gameplay change: `GOLDEN_WRITE=$PWD/tests/golden-replay.json npm test`. `node tools/audit/poses.cjs` compares bone poses through each fighter's signature, sprint, jump, guard and attack in Chromium and WebKit (`tools/audit/README.md`). `?lag=N` delays online messages for testing.
+- **Hit feel:**
+  - On a hit, fighters flash toward the attacker's element colour. The old emissive flash never ran on the cel material.
+  - A knockout pops white for 0.36 s and shrinks into element shards instead of vanishing. Shards are pooled and instanced (`src/vfx.ts`).
+  - The camera shakes on impacts: rotation only, view only, turned off by Calmer camera.
+  - The renderer drives all of this from what it sees, never from the sim.
+- **Look:** fighter ink keeps at least about 1.7 px at any distance and follows welded normals (`celSculpt.ts`). Shaders warm up before the first match. Fighters breathe and shift weight while standing still.
+- **UI:**
+  - Health and energy bars update every frame, and a damage chip trails the health bar.
+  - Ability slots pop when used, and the keycaps are 12.5 px.
+  - The Menu button sits above the nameplates, and the lobby fits at 1280×720.
+  - Touch-only devices see `#phone-gate`; `?nogate` skips it.
+- **Validated:**
+  - 74 checks pass, and the golden replay is unchanged on all four maps.
+  - Signature poses are within 1 mm of the approved build in both engines. Jump and guard differ by 2–3 mm in their first frames while the idle breathing eases out.
+  - Real match: 60 fps in both engines. The worst stall went from 267 ms to 183 ms in Chromium and is 70 ms in WebKit. No console errors.
+- **Next:** Milestone 2 in the plan (spring bones for scarf, hair and sash; lean and foot planting; snapshot smoothing and size).
+
+## Earlier checkpoint · December 9, 2026 (Pacific time)
 
 The owner asked to remove redundant information and make the game more stylized and intuitive so kids can play. This pass changed only the interface in `src/shell.html`, `src/game.ts`, `src/startup.ts` and the new `src/icons.ts`. Fighters, signatures, the simulation and arena movement are unchanged; all 58 simulation checks pass.
 
