@@ -176,3 +176,13 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Checks: npm test 74 pass, golden replay unchanged, poses.cjs signatures unchanged (Chromium + WebKit), real.cjs 60 fps both engines, no console errors.
 - Evidence: docs/audit/evidence/m2-part2/.
 - Not done: clipping pass on garments (2.6). Open question for owner: world shadows imply a light direction opposite to the fighters' light (.40,.80,.50).
+
+## Milestone 2 part 3: clipping pass (2026-12-10, deployed)
+- Air's jacket front decluttered: thinner, sparser wind streaks; removed the diagonal storm zipper, its wind flap and pull, and the grey shoulder piping. The harness X is now the one strong chest shape.
+- New tool tools/audit/clips.cjs: close front-quarter and side views of each fighter in 12 poses.
+- Fixed: Air's hanging belt strap now rides the right thigh (it poked through the trousers in sprint and slide). Water's bell sleeves flare less below the arm, so they no longer cut into her thighs and hips.
+- Earth and Fire: no visible garment clipping found at close range.
+- Checks: npm test 74 pass, golden replay and signature poses unchanged (Chromium + WebKit), 60 fps in both engines, no console errors.
+- Evidence: docs/audit/evidence/m2-part3/.
+- Still open for the owner: world shadow light direction vs the fighters' light.
+

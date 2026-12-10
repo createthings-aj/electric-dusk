@@ -76,8 +76,6 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     loft([[34.32,0,0,4.46,3.10],[35.09,0,0,5.03,3.40],[38.15,0,.05,5.53,3.77],[41.67,0,-.12,5.48,3.62],[43.17,0,-.14,4.18,2.98]],chalk)
     setPattern(0)
     loft([[33.99,0,0,4.41,3.12],[34.79,0,0,4.73,3.31]],'#787381')
-    pipe([[-.75,34.61,3.23],[-1.03,37.12,3.60],[.40,39.92,3.76],[2.31,42.72,2.73]],.135,night)
-    for(const s of [-1,1])pipe([[s*3.60,42.62,-1.78],[s*4.17,42.80,.40],[s*3.58,41.93,2.57]],.23,'#b4adb4')
     loft([[42.27,0,-.25,3.16,2.68],[43.86,0,-.22,3.25,2.88],[44.98,0,-.37,2.91,2.47]],'#329fa6',{n:50})
     // Offset metal zipper on the raised teal collar.
     pipe([[1.10,42.34,2.26],[1.19,43.66,2.33],[1.13,44.91,1.97]],.13,'#304552')
@@ -93,7 +91,7 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     }
     const cross=[0,38.4]
     for(const s of [-1,1]){
-      const from=[s*3.35,42.1],to=[-s*3.5,34.9],dx=to[0]-from[0],dy=to[1]-from[1],l=Math.hypot(dx,dy)
+      const from=[s*3.1,41.6],to=[-s*3.3,35.1],dx=to[0]-from[0],dy=to[1]-from[1],l=Math.hypot(dx,dy)
       const pts:Point[]=[]
       for(let k=0;k<=8;k++){const x=from[0]+dx*k/8,y=from[1]+dy*k/8;pts.push([x,y,front(x,y)+.13])}
       ribbon(pts,pts.map(()=>.62),pts.map(()=>.09),[-dy/l,dx/l,0],'#2b2f40')
@@ -112,11 +110,8 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     pipe(ring(0,34.0,0,4.52,3.24,20),.17,'#ff8a3c')
   }
   if(air){
-    // Wind flap and short zipper pull sit above the diagonal storm closure.
-    ribbon([[-3.72,40.99,2.72],[-1.95,40.65,3.49],[.08,40.45,3.73],[2.72,41.04,3.01]],
-      [.22,.30,.28,.18],[.09,.10,.10,.07],[0,1,0],'#ccc5cc')
-    box([.82,39.97,3.83],[.35,.77,.20],'#777080',[0,0,-.20])
-    bind('Hips')
+    // The hanging strap rides the right thigh so it never pokes through the trousers when the leg lifts.
+    bind('Thigh_R')
     ribbon([[-4.65,27.32,1.35],[-5.53,24.33,2.17],[-5.95,21.10,2.38],[-6.56,17.6,2.2]],
       [.56,.68,.52,.40],[.12,.14,.12,.08],[1,0,0],'#575261')
   }else if(earth){

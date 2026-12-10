@@ -187,7 +187,7 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
     // Flat facets: the face normal comes from screen-space derivatives of the view position.
     vec3 facet=normalize(celNormal);
     vec3 q=celLocal;float m=0.;int pt=int(celPat.w+.5);
-    if(pt==1)m=step(.36,abs(fract(q.y*6.5-q.x*2.6+.7*sin(q.x*9.+q.z*5.))-.5));
+    if(pt==1)m=step(.43,abs(fract(q.y*4.2-q.x*1.8+.5*sin(q.x*7.+q.z*4.))-.5));
     else if(pt==2)m=step(abs(fract((sin(q.x*13.+1.8*sin(q.y*7.))+sin(q.y*11.+q.z*9.))*.85)-.5),.075);
     else if(pt==3)m=step(.8,fract(q.y*8.5+.45*sin(q.x*7.+q.z*5.)));
     else if(pt==4)m=step(q.y,.34+.17*abs(sin(q.x*15.+q.z*11.))+.06*sin(q.x*41.));

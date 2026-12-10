@@ -117,9 +117,9 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
     loft([[4.35,armY,0,2.51,2.69],[5.46,armY-.1,0,2.89,2.85],[6.06,armY-.09,0,2.82,2.85]],cloth,{arm:s})
     loft([[6.05,armY-.09,0,2.86,2.88],[7.10,armY-.15,0,2.82,2.79]],white,{arm:s})
     bind('Forearm_'+side)
-    const sleeve=(a)=>{let t=(a-12.7)/6.95;return [a,armY-.48-2.13*t,0,2.73+t*2.16,2.68+t*.91,t*.55]}
+    const sleeve=(a)=>{let t=(a-12.7)/6.95;return [a,armY-.48-1.45*t,0,2.73+t*2.16,2.68+t*.91,t*.55]}
     // Bell sleeves opened right up.
-    setWarp(v=>{const t=Math.min(1,Math.max(0,(Math.abs(v.x)-13)/6.8));v.y=armY+(v.y-armY)*(1+.6*t);v.z*=1+.6*t})
+    setWarp(v=>{const t=Math.min(1,Math.max(0,(Math.abs(v.x)-13)/6.8));v.y=armY+(v.y-armY)*(1+(v.y<armY?.32:.6)*t);v.z*=1+.6*t})
     loft([12.45,13.5,15.35,17.4,19.59,19.78].map(sleeve),aqua,{arm:s,fold:.067,open:true})
     for(const [a,b] of [[15.91,16.58],[17.4,18.15]])loft([a,b].map(v=>{let row=sleeve(v);row[3]+=.065;row[4]+=.065;return row}),white,{arm:s,fold:.067})
     const cuff=sleeve(19.78)
