@@ -924,6 +924,8 @@ function paintHUD() {
 }
 // Adaptive resolution while playing (src/adaptiveQuality.ts).
 const quality = new AdaptiveQuality()
+// Hit-stop trial: off unless the address has ?hitstop=1.
+view.hitStop = new URLSearchParams(location.search).get('hitstop') === '1'
 quality.onChange = (scale) => { view.renderScale = scale; view.resize() }
 let lastHp = 0, lastHurt = -1e9, wasLive = false
 // Testing only: ?slowgpu=N adds N ms of work per frame scaled by drawn pixels; ?slowcpu=N adds N ms flat.

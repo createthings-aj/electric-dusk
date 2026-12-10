@@ -175,7 +175,9 @@ export async function loadFighter(file: string, i: number) {
   const tracked = new Set<T.Object3D>(pose.map((p) => p.bone))
   const springs = springBones(suit, springSpecs[i], tracked)
   const wrists = wristLimits(suit), elbows = elbowHinges(suit)
-  return { springs, wrists, elbows, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, far: full, isFar: false, anchor, fx, shadow, shield, ride, label, bracket, bones }
+  // Hit-stop (trial): the finished pose saved when a heavy hit lands (sized on first use: artwork swaps skeletons).
+  const held: T.Quaternion[] = [], heldHips = hips.position.clone()
+  return { springs, wrists, elbows, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, far: full, isFar: false, anchor, fx, shadow, shield, ride, label, bracket, bones, held, heldHips }
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
@@ -474,6 +476,12 @@ export class ArenaView {
   /** Fractional particles carried between frames: slide dust and ride streaks per fighter. */
   private emitAcc = [0, 0, 0, 0, 0, 0, 0, 0]
   private koAt: number[] = []
+  /** Hit-stop trial (off unless ?hitstop=1): heavy hits hold attacker and victim in their pose for 50-80 ms, the
+   * victim shakes, then the pose blends back to live over 70 ms. Display only: the sim, positions and effects run on. */
+  hitStop = false
+  private holdAt = [-9, -9, -9, -9]
+  private holdLen = [0, 0, 0, 0]
+  private shakeAt = [-9, -9, -9, -9]
   private idle: number[] = [0, 0, 0, 0]
   /** Camera shake: trauma rises on impacts and decays; the shake is trauma squared (Eiserloh, GDC 2016). */
   private trauma = 0
@@ -494,6 +502,29 @@ export class ArenaView {
       this.updateOutline(i, r.suit.geometry)
     }
   }
+  private heldPending = [false, false, false, false]
+  /** Hit-stop: save the pose on the first frame of a hold, show it while holding, then blend back to live. */
+  private applyHold(r: Artist, i: number, own: boolean, gameTime: number) {
+    const bones = r.suit.skeleton.bones, t = gameTime - this.holdAt[i], len = this.holdLen[i]
+    while (r.held.length < bones.length) r.held.push(new T.Quaternion())
+    if (this.heldPending[i]) {
+      this.heldPending[i] = false
+      for (let k = 0; k < bones.length; k++) r.held[k].copy(bones[k].quaternion)
+      r.heldHips.copy(r.hips.position)
+    }
+    if (t >= 0 && t < len + 0.07) {
+      const w = t < len ? 1 : 1 - T.MathUtils.smoothstep(t - len, 0, 0.07)
+      for (let k = 0; k < bones.length; k++) bones[k].quaternion.slerp(r.held[k], w)
+      r.hips.position.lerp(r.heldHips, w)
+    }
+    const s = gameTime - this.shakeAt[i]
+    if (!own && s >= 0 && s < 0.12) {
+      const amp = 0.035 * (1 - s / 0.12)
+      r.root.position.x += amp * Math.sin(s * 310)
+      r.root.position.z += amp * Math.cos(s * 270)
+    }
+    if (t >= 0 && t < len + 0.07 || s >= 0 && s < 0.12) r.root.updateMatrixWorld(true)
+  }
   /** Camera position (test hook). */
   eye() { return camera.position.toArray() }
   render(match: Match, gameTime: number, dt: number, alpha: number) {
@@ -511,6 +542,7 @@ export class ArenaView {
       this.seenFlash = match.fighters.map((a) => a.flash)
       this.seenCast = match.fighters.map((a) => a.cast?.age ?? -1)
       this.koAt = [-9, -9, -9, -9]
+      this.holdAt = [-9, -9, -9, -9]; this.shakeAt = [-9, -9, -9, -9]
       this.trauma = 0
       shards.clear(); dust.clear(); streaks.clear(); sparkle.clear()
       this.seenLand = [1, 1, 1, 1]; this.seenDash = [0, 0, 0, 0]; this.emitAcc = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -689,6 +721,7 @@ export class ArenaView {
         r.root.updateMatrixWorld(true)
         r.springs.update(this.frameStep, a.hp > 0 ? a.vel : still, a.hp <= 0 && !fading)
       }
+      if (this.hitStop) this.applyHold(r, i, own, gameTime)
       const material = r.suit.material as T.MeshStandardMaterial
       if (material.emissive) material.emissive.setRGB(hit * 0.48, hit * 0.28, hit * 0.13)
       const flash = material.userData.flash as { value: T.Vector4 } | undefined
@@ -893,6 +926,12 @@ export class ArenaView {
         const from = by >= 0 && by !== i ? match.fighters[by].p : undefined
         const dir = from ? vec(a.p.x - from.x, 0.15, a.p.z - from.z).normalize() : undefined
         if (!own) shards.emit(chest, Math.round(5 + Math.min(10, lostHp / 5)), 3.2 + Math.min(3, lostHp / 18), elementShards[by >= 0 ? by : i], dir)
+        // Heavy hits (signatures, knockouts): hold victim and attacker.
+        if (this.hitStop && (lostHp >= 35 || a.hp <= 0)) {
+          const len = a.hp <= 0 ? 0.08 : 0.05 + 0.03 * Math.min(1, (lostHp - 35) / 27)
+          for (const k of by >= 0 && by !== i ? [i, by] : [i]) if (gameTime - this.holdAt[k] > this.holdLen[k]) { this.holdAt[k] = gameTime; this.holdLen[k] = len; this.heldPending[k] = true }
+          this.shakeAt[i] = gameTime
+        }
         if (own) this.trauma += Math.min(0.55, 0.2 + lostHp / 90)
         else if (by === match.player) this.trauma += Math.min(0.3, 0.08 + lostHp / 160)
       }

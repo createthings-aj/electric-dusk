@@ -269,3 +269,10 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Harness: `A.firstPerson(id)` takes a seat and `A.renderOwn()` renders through the game camera; `A.tick` now passes the seated player's input to the sim (other audits seat nobody, unchanged). New tools/audit/firstperson.cjs.
 - Checks: firstperson sheets in Chromium and WebKit, npm test 76, poses unchanged, real matches clean.
 
+## 3.5 Hit-stop TRIAL (2026-12-10, deployed off by default)
+- Owner said "Try hit-stop". Live only with `?hitstop=1` (https://riftriot.online/?hitstop=1); everyone else sees no change.
+- Heavy hits (35+ damage, i.e. signatures, or a knockout): victim and attacker hold their finished pose 50-80 ms (scales with damage; knockouts 80 ms), then blend back to live over 70 ms; victim shakes 3.5 cm fading over 120 ms. Display only (ArenaView.applyHold): sim, positions, effects keep running, so the victim slides ~5 cm in the held pose during knockback.
+- Proof the default is untouched: combat sheets with the flag off are pixel-identical to the previous commit in Chromium and WebKit; sim files unchanged; npm test 76; poses unchanged. Real matches with the flag on: no console errors in either browser.
+- Evidence: docs/audit/evidence/m3-hitstop/ (side-by-side video of all four signatures, Earth strip).
+- Owner decision pending: keep (turn on for everyone), tune (hold length, shake, include basic attacks), or drop.
+

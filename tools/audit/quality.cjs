@@ -7,7 +7,7 @@ fs.mkdirSync(S + '/shots', { recursive: true })
 const engine = process.argv[2] || 'chromium', gpu = Number(process.argv[3] || 0), cpu = Number(process.argv[4] || 0), secs = Number(process.argv[5] || 40)
 ;(async () => {
   const { server, base } = await start()
-  const { browser, page, logs } = await open(engine, `${base}/site/index.html?qualitytest&slowgpu=${gpu}&slowcpu=${cpu}`)
+  const { browser, page, logs } = await open(engine, `${base}/site/index.html?qualitytest&slowgpu=${gpu}&slowcpu=${cpu}${process.env.QUERY || ""}`)
   await page.waitForFunction(() => !document.querySelector('#start').disabled, null, { timeout: 90000 })
   await page.click('.pick:nth-child(1)'); await page.click('#start'); await page.waitForTimeout(500)
   await page.click('#map-grid .map-card'); await page.waitForTimeout(400)
