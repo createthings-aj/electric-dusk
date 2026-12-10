@@ -2,6 +2,8 @@ import { rosterIllustration } from './celRoster'
 import { graffitiInk } from './graffitiInk'
 import { waterIllustration } from './celWater'
 import { locomotion } from './locomotion'
+import { outlineView } from './celSculpt'
+import { shardBurst } from './vfx'
 import { rockWallPool } from './earthWall'
 import { defenceArt } from './defenceArt'
 import * as T from 'three'
@@ -249,6 +251,19 @@ function syncPickups() {
   pickupMap = map
 }
 const drawDefence = defenceArt(scene)
+const shards = shardBurst(scene)
+/** Shard colours per element, for impacts (the attacker's element) and knockouts (the victim's). */
+const elementShards = [
+  ['#f2fff7', '#9fe7d6', '#cdf3d8'],
+  ['#37c8e5', '#abf3ee', '#178ebe'],
+  ['#cba263', '#e9bd68', '#886849'],
+  ['#ff663d', '#ffc049', '#fff1a5'],
+]
+const flashTint = elementShards.map((c) => new T.Color(c[1]).lerp(new T.Color('#ffffff'), 0.55))
+/** How long a knocked-out fighter stays on screen: a white pop, then it shrinks into its shards. */
+const KO_TIME = 0.36
+/** Smooth noise for camera shake: a few incommensurate sines, in -1..1. */
+const wobble = (t: number, k: number) => (Math.sin(t * 37.1 + k * 11) * 0.5 + Math.sin(t * 23.3 + k * 5) * 0.3 + Math.sin(t * 61.7 + k * 2) * 0.2)
 const drawWall = rockWallPool(scene)
 const emberPools = Array.from({ length: 4 }, () => {
   const m = mesh(new T.CircleGeometry(0.83, 12), mat('#f89538', 0.46))
@@ -315,6 +330,7 @@ export class ArenaView {
     effectsQuality.low = this.low
     renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.83 : 1.35))
     renderer.setSize(innerWidth, innerHeight, false)
+    outlineView.value = renderer.domElement.height
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
@@ -340,6 +356,7 @@ export class ArenaView {
       }
       r.hips.position.copy(r.restHips)
       r.sampledHips.copy(r.restHips)
+      if (!this.reduced) breathe(r, i, t, 1)
       r.shadow.position.set(0, 0.012, 7.2)
     }
     for (const p of pickupModels) p.group.visible = p.plate.visible = false
@@ -378,6 +395,16 @@ export class ArenaView {
   }
   private cameraMatch?: Match
   private stanceEye = rules.eye
+  // What the renderer saw last frame, to notice hits, knockouts, landings and releases (render only).
+  private seenHp: number[] = []
+  private seenFlash: number[] = []
+  private seenCast: number[] = []
+  private seenLanding = 1
+  private koAt: number[] = []
+  private idle: number[] = [0, 0, 0, 0]
+  /** Camera shake: trauma rises on impacts and decays; the shake is trauma squared (Eiserloh, GDC 2016). */
+  private trauma = 0
+  private shardTime = 0
   render(match: Match, gameTime: number, dt: number, alpha: number) {
     showArena(map)
     syncPickups()
@@ -389,7 +416,14 @@ export class ArenaView {
       this.stanceEye = targetEye
       camera.fov = 78
       this.cameraMatch = match
+      this.seenHp = match.fighters.map((a) => a.hp)
+      this.seenFlash = match.fighters.map((a) => a.flash)
+      this.seenCast = match.fighters.map((a) => a.cast?.age ?? -1)
+      this.koAt = [-9, -9, -9, -9]
+      this.trauma = 0
+      shards.clear()
     }
+    this.feel(match, gameTime)
     this.stanceEye += (targetEye - this.stanceEye) * (1 - Math.exp(-dt * 17))
     const eye = this.stanceEye
     const landing = Math.min(1,me.landingAge/.20)
@@ -410,14 +444,24 @@ export class ArenaView {
       camera.position.addScaledVector(facing(me.yaw, 0), -1.4)
       camera.lookAt(me.p.clone().add(vec(0, 0.65, 0)))
     }
+    this.trauma = Math.max(0, this.trauma - dt * 1.6)
+    if (!this.reduced && this.trauma > 0) {
+      // Rotation only, and only on the view: aim and movement never see it.
+      const shake = this.trauma * this.trauma
+      camera.rotateY(0.019 * shake * wobble(gameTime, 1))
+      camera.rotateX(0.019 * shake * wobble(gameTime, 2))
+      camera.rotateZ(0.024 * shake * wobble(gameTime, 3))
+    }
     camera.updateMatrixWorld(true)
     for (const [i, r] of this.rigs.entries()) {
       const a = match.fighters[i],
         own = i === match.player,
         cast = a.cast,
         position = vec().lerpVectors(a.previousP, a.p, alpha)
-      r.root.visible = a.hp > 0
-      r.shadow.visible = a.hp > 0 && !own
+      const koAge = gameTime - this.koAt[i]
+      const fading = a.hp <= 0 && !own && koAge < KO_TIME
+      r.root.visible = a.hp > 0 || fading
+      r.shadow.visible = (a.hp > 0 || fading) && !own
       r.bracket.hidden = r.label.hidden = true
       r.suit.geometry = own ? r.arms : r.full
       this.updateOutline(i,r.suit.geometry)
@@ -428,6 +472,13 @@ export class ArenaView {
       const strikeYaw = a.yaw + Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - recover)
       r.root.rotation.set(0, own ? a.yaw : strikeYaw, 0)
       r.root.scale.setScalar(own ? 0.72 : 1)
+      if (fading) {
+        // Pop up for a beat, then shrink into the shards.
+        const k = koAge / KO_TIME
+        const size = k < 0.22 ? 1 + 0.1 * (k / 0.22) : 1.1 * Math.pow(1 - (k - 0.22) / 0.78, 1.6)
+        r.root.scale.set(size * (1 + 0.15 * (1 - size)), size, size * (1 + 0.15 * (1 - size)))
+        r.shadow.scale.set(0.43 * size, 0.3 * size, 1)
+      } else r.shadow.scale.set(0.43, 0.3, 1)
       if (own) {
         // Pivot the first-person arms about the eye as the aim pitches.
         const pitch = a.pitch,
@@ -456,6 +507,11 @@ export class ArenaView {
       r.hips.position.lerp(r.restHips, recover)
       const [tr, tl, sr, sl, ur, ul, fr, fl, ch] = r.bones
       locomotion(a,strikeYaw,r.bones,r.hips as T.Bone,recover,own)
+      // Idle life: breathing and a slow weight shift, only while standing still with nothing else going on.
+      const resting = a.hp > 0 && a.ground && !cast && a.guard <= 0 && a.formTime <= 0 && a.gesture <= 0 &&
+        a.sliding <= 0 && a.ride <= 0 && a.glide <= 0 && a.dash <= 0 && Math.hypot(a.vel.x, a.vel.z) < 0.6
+      this.idle[i] += ((resting ? 1 : 0) - this.idle[i]) * (1 - Math.exp(-dt * (resting ? 3 : 12)))
+      if (!own && !this.reduced && this.idle[i] > 0.001) breathe(r, i, gameTime, this.idle[i] * recover)
       const jab = a.gesture > 0 ? Math.sin(Math.PI * a.gesture / 0.2) * recover : 0
       ur.rotateX(-jab * .66)
       ul.rotateX(a.combo % 2 ? -jab * .52 : 0)
@@ -523,6 +579,14 @@ export class ArenaView {
       if (!own) ch.rotateX(-0.22 * hit)
       const material = r.suit.material as T.MeshStandardMaterial
       if (material.emissive) material.emissive.setRGB(hit * 0.48, hit * 0.28, hit * 0.13)
+      const flash = material.userData.flash as { value: T.Vector4 } | undefined
+      if (flash) {
+        if (fading) flash.value.set(1, 1, 1, 0.9 * (1 - koAge / KO_TIME) + 0.1)
+        else {
+          const tint = flashTint[Math.max(0, a.lastHitBy ?? i)] ?? flashTint[i]
+          flash.value.set(tint.r, tint.g, tint.b, 0.72 * hit * hit)
+        }
+      }
       r.shadow.position.set(position.x, a.groundY + 0.02, position.z)
       if (vis(r.shield, a.hp > 0 && a.guard > 0 && i !== 2)) {
         r.shield.position.copy(position).y += a.sliding > 0 ? 0.76 : 1.12
@@ -586,7 +650,68 @@ export class ArenaView {
         ;(m.material as T.MeshBasicMaterial).opacity = 0.25 + h.life * 0.23
       }
     })
+    // Shards age with game time, so they stay in step with the match whatever the frame rate.
+    const step = Math.min(0.1, Math.max(0, gameTime - this.shardTime))
+    this.shardTime = gameTime
+    shards.update(this.reduced ? step * 1.6 : step)
     renderRefraction(scene, camera)
     renderer.render(scene, camera)
   }
+  private warmed = false
+  /**
+   * Shader warm-up: compiles every material in the scene, hidden effects included, once before the first
+   * match, so the first Surge, wall or splash doesn't stall a frame while its shader compiles.
+   */
+  warm() {
+    if (this.warmed) return
+    this.warmed = true
+    const hidden: T.Object3D[] = []
+    scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true } })
+    try { renderer.compile(scene, camera) } finally { for (const o of hidden) o.visible = false }
+  }
+  /** Notices hits, knockouts, landings and nearby releases this frame: shards and camera trauma. Render only. */
+  private feel(match: Match, gameTime: number) {
+    const me = match.me
+    for (const [i, a] of match.fighters.entries()) {
+      const own = i === match.player
+      const chest = vec(a.p.x, a.p.y + (a.sliding > 0 ? 0.6 : 1.1), a.p.z)
+      const lostHp = (this.seenHp[i] ?? a.hp) - a.hp
+      if (a.flash > (this.seenFlash[i] ?? 0) + 0.01 && lostHp > 0) {
+        const by = a.lastHitBy ?? -1
+        const from = by >= 0 && by !== i ? match.fighters[by].p : undefined
+        const dir = from ? vec(a.p.x - from.x, 0.15, a.p.z - from.z).normalize() : undefined
+        if (!own) shards.emit(chest, Math.round(5 + Math.min(10, lostHp / 5)), 3.2 + Math.min(3, lostHp / 18), elementShards[by >= 0 ? by : i], dir)
+        if (own) this.trauma += Math.min(0.55, 0.2 + lostHp / 90)
+        else if (by === match.player) this.trauma += Math.min(0.3, 0.08 + lostHp / 160)
+      }
+      if ((this.seenHp[i] ?? 0) > 0 && a.hp <= 0) {
+        this.koAt[i] = gameTime
+        shards.emit(chest, 26, 5.5, [...elementShards[i], '#ffffff'], undefined, 1.35)
+        if (a.lastHitBy === match.player && !own) this.trauma += 0.32
+      }
+      const age = a.cast?.age ?? -1, release = S[i].release
+      if (a.hp > 0 && age >= release && (this.seenCast[i] ?? -1) < release) {
+        const d = a.p.distanceTo(me.p)
+        this.trauma += own ? 0.16 : d < 14 ? 0.22 * (1 - d / 14) : 0
+      }
+      this.seenHp[i] = a.hp
+      this.seenFlash[i] = a.flash
+      this.seenCast[i] = age
+    }
+    if (me.landingAge < this.seenLanding && me.landingLoad > 0.45) this.trauma += 0.2 * me.landingLoad
+    this.seenLanding = me.landingAge
+    this.trauma = Math.min(1, this.trauma)
+  }
+}
+/** Breathing and a slow weight shift over the stance, scaled by `amount` (0..1). Offsets of a few degrees. */
+function breathe(r: Artist, i: number, t: number, amount: number) {
+  const [, , , , ur, ul, , , ch] = r.bones
+  const rate = [0.36, 0.3, 0.24, 0.33][i]
+  const b = Math.sin(t * Math.PI * 2 * rate + i * 1.7) * amount
+  const sway = Math.sin(t * Math.PI * 2 * 0.11 + i * 2.3) * amount
+  ch.rotateX(-0.032 * b)
+  ch.rotateZ(0.022 * sway)
+  ur.rotateZ(-0.022 * b)
+  ul.rotateZ(0.022 * b)
+  r.hips.position.y += 0.004 * b
 }

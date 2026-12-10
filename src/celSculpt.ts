@@ -14,6 +14,10 @@ export function ring(cx:number,cy:number,cz:number,rx:number,rz:number,n=16){
 // Rigs are authored at 35 mm per design unit. Merge the sculpt onto the existing bind skeleton.
 /** Fewer sides per section: clothes read as flat panels with hard creases (docs/art/style-brief.md). */
 const FACET=.2
+/** Drawing-buffer height in pixels, shared by every fighter outline so ink keeps a steady on-screen width. */
+export const outlineView={value:720}
+/** Ink width in pixels at gameplay distance; up close the authored width (5.5 mm) is wider and wins. */
+const INK_PX=1.7
 /** Garment patterns, drawn in the shader from bind-space position: 1 wind streaks, 2 ripples, 3 strata, 4 flames. */
 export type Pattern=0|1|2|3|4
 export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
@@ -90,12 +94,21 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   const geometry=new T.BufferGeometry()
   for(const [name,data,size] of [['position',positions,3],['normal',normals,3],['color',colors,3],['skinWeight',weights,4],['celPattern',patterns,4]] as const)geometry.setAttribute(name,new T.Float32BufferAttribute(data,size))
   geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4));geometry.setIndex(indices)
+  // Ink follows normals averaged across hard edges, so the outline stays closed at box corners and creases.
+  const sum=new Map<string,number[]>(),edge=new Float32Array(normals.length),key=(i:number)=>positions[i*3].toFixed(4)+','+positions[i*3+1].toFixed(4)+','+positions[i*3+2].toFixed(4)
+  for(let i=0;i<positions.length/3;i++){const k=key(i),n=sum.get(k)??[0,0,0];n[0]+=normals[i*3];n[1]+=normals[i*3+1];n[2]+=normals[i*3+2];sum.set(k,n)}
+  for(let i=0;i<positions.length/3;i++){const n=sum.get(key(i))!,l=Math.hypot(n[0],n[1],n[2])||1;edge[i*3]=n[0]/l;edge[i*3+1]=n[1]/l;edge[i*3+2]=n[2]/l}
+  geometry.setAttribute('celEdge',new T.Float32BufferAttribute(edge,3))
   const material=new T.MeshBasicMaterial({vertexColors:true})
+  /** Hit flash: rgb is the flash colour, a how far the fighter is washed toward it (0 = off). */
+  const flash={value:new T.Vector4(1,1,1,0)}
+  material.userData.flash=flash
   material.onBeforeCompile=shader=>{
+    shader.uniforms.celFlash=flash
     shader.vertexShader='attribute vec4 celPattern;\nvarying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\ncelNormal=mat3(modelMatrix)*objectNormal;celPat=celPattern;celLocal=position;')
       .replace('#include <project_vertex>','#include <project_vertex>\ncelView=mvPosition.xyz;')
-    shader.fragmentShader='varying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform vec4 celFlash;\nvarying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     // Flat facets: the face normal comes from screen-space derivatives of the view position.
     vec3 facet=(vec4(normalize(cross(dFdx(celView),dFdy(celView))),0.)*viewMatrix).xyz;
     if(dot(facet,normalize(celNormal))<0.)facet=-facet;
@@ -109,10 +122,22 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
     vec3 shade=mix(vec3(.48,.43,.63),vec3(.83,.81,.88),smoothstep(-.14,-.10,l));
     shade=mix(shade,vec3(1.10,1.03,.95),smoothstep(.40,.44,l));
     outgoingLight*=shade;
+    outgoingLight=mix(outgoingLight,celFlash.rgb,celFlash.a);
     #include <opaque_fragment>`)
   }
   const outline=new T.MeshBasicMaterial({color:'#1b1829',side:T.BackSide})
-  outline.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*.0055;')}
+  outline.onBeforeCompile=shader=>{
+    shader.uniforms.celViewH=outlineView
+    // The width keeps its authored expression (portrait ink rewrites \`normal*.0055\` per fighter) and is scaled up
+    // with distance so it never drops under INK_PX pixels; \`normal\` here reads the welded edge normal.
+    shader.vertexShader='attribute vec3 celEdge;\nuniform float celViewH;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    float celDepth=max(.05,-(modelViewMatrix*vec4(position,1.)).z);
+    float celPixel=2.*celDepth/(projectionMatrix[1][1]*celViewH);
+    float celInk=clamp(celPixel*${INK_PX.toFixed(2)}/.0055,1.,12.);
+    #define normal celEdge
+    transformed+=celInk*(normal*.0055);
+    #undef normal`)
+  }
   const shell=new T.SkinnedMesh(geometry,outline);shell.bind(skeleton,suit.bindMatrix);shell.frustumCulled=false;suit.parent!.add(shell)
   return {geometry,material,shell}
   }

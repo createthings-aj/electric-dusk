@@ -60,7 +60,7 @@
 
       /* Lobby */
       #lobby {
-        position: fixed; inset: 0; display: flex; align-items: center; overflow-y: auto;
+        position: fixed; inset: 0; display: flex; align-items: center; align-items: safe center; overflow-y: auto;
         background: linear-gradient(90deg, #151724f2 0%, #191c2bee 30%, #1b1e2ca8 44%, transparent 62%);
       }
       .entry { width: min(440px, 46%); margin: 32px 0 32px 5vw; display: grid; gap: 16px; }
@@ -204,7 +204,7 @@
       #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
       .hud-menu {
         position: absolute; top: 14px; left: 14px; pointer-events: auto; display: flex; align-items: center; gap: 8px;
-        padding: 8px 12px; border-radius: 12px; background: #151724e6; box-shadow: 4px 4px 0 #0007;
+        z-index: 20; padding: 8px 12px; border-radius: 12px; background: #151724; box-shadow: 4px 4px 0 #0007, 0 0 0 2px #151724;
         font: italic 800 20px/1 var(--heading); text-transform: uppercase; color: var(--paper, #f4f1e8);
       }
       .hud-menu svg { width: 22px; height: 22px; }
@@ -240,13 +240,18 @@
       .vitals.low > svg { animation: beat .6s infinite; }
       .bars { flex: 1; display: grid; gap: 7px; }
       .gauge { position: relative; height: 26px; border-radius: 8px; background: #3a3e52; overflow: hidden; }
-      .gauge i { position: absolute; inset: 0 auto 0 0; background: var(--acid); transition: width .15s; }
+      .gauge i { position: absolute; inset: 0 auto 0 0; background: var(--acid); }
+      .gauge i.chip { background: #fff; opacity: .85; width: 100%; }
+      .gauge i.chip.drain { transition: width .4s ease-out .25s; }
+      .gauge i.fill { width: 100%; }
       .vitals.low .gauge i { background: var(--paint); }
-      .gauge b { position: relative; display: block; padding: 0 9px; font: italic 800 23px/26px var(--heading); color: var(--ink); mix-blend-mode: normal; text-shadow: 0 0 6px #fff8; }
+      .gauge b { position: relative; z-index: 1; display: block; padding: 0 9px; font: italic 800 23px/26px var(--heading); color: var(--ink); mix-blend-mode: normal; text-shadow: 0 0 6px #fff8; }
       .energy-row { display: flex; align-items: center; gap: 6px; }
       .energy-row svg { width: 16px; height: 16px; color: var(--el); }
       .energy-bar { flex: 1; height: 9px; border-radius: 5px; background: #3a3e52; overflow: hidden; }
-      .energy-bar i { display: block; height: 100%; width: 100%; background: var(--el); transition: width .15s; }
+      .energy-bar i { display: block; height: 100%; width: 100%; background: var(--el); }
+      .slot.pop { animation: slotpop .18s ease-out; }
+      @keyframes slotpop { from { transform: scale(1.12); } to { transform: scale(1); } }
       @keyframes beat { 50% { transform: scale(1.18); } }
       .abilities { display: flex; gap: 10px; align-items: flex-end; }
       .slot {
@@ -259,7 +264,8 @@
       }
       .slot .face > svg { width: 34px; height: 34px; color: var(--el); }
       .slot .face::after { content: ''; position: absolute; inset: 0; background: conic-gradient(#0b0d17d9 calc(var(--p) * 360deg), transparent 0); }
-      .slot .cap { position: absolute; top: -10px; right: -4px; z-index: 2; font-size: 13px; }
+      .slot .cap { position: absolute; top: -11px; right: -5px; z-index: 2; font-size: 13px; }
+      .slot .cap .key, .slot .cap kbd { font-size: 12.5px; min-width: 22px; height: 22px; }
       .slot .cap .key, .slot .cap kbd { box-shadow: 0 2px 0 #8c8fa0, 0 0 0 2px #151724; }
       .slot .label { padding: 2px 7px; border-radius: 6px; background: #151724d9; }
       .slot .cd { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; font: italic 800 28px/1 var(--heading); color: #fff; text-shadow: 0 2px 3px #000; }
@@ -321,11 +327,21 @@
       }
       @keyframes pop { from { transform: translate(-50%, -50%) rotate(-5deg) scale(.3); opacity: 0; } }
 
-      @media (max-height: 700px) {
-        .entry { gap: 11px; margin-block: 18px; }
-        #lobby h1.logo svg { width: min(340px, 88%); }
-        .pick { padding: 10px 4px 8px; }
+      @media (max-height: 820px) {
+        .entry { gap: 9px; margin-block: 12px; }
+        #lobby h1.logo { margin-bottom: 4px; }
+        #lobby h1.logo svg { width: min(300px, 80%); }
+        .rules { font-size: 20px; }
+        .pick { padding: 8px 4px 6px; gap: 3px; }
         .pick svg { width: 30px; height: 30px; }
+        .pick b { font-size: 20px; }
+        .kit-brief { gap: 4px; padding: 9px 14px; }
+        .play-row { gap: 7px; }
+        .play-row button { min-height: 0; padding-block: 11px; }
+      }
+      @media (max-height: 700px) {
+        .entry { gap: 8px; margin-block: 10px; }
+        #lobby h1.logo svg { width: min(260px, 70%); }
         .coach { top: 10px; padding: 10px 16px; gap: 6px; }
         .coach strong { font-size: 30px; }
         .coach .keys { font-size: 21px; }
@@ -349,6 +365,37 @@
         .vitals > svg { display: none; }
         .vitals { width: 140px; padding: 9px; }
       }
+      /* Phones and tablets with no mouse: a game-style screen that points to a computer. ?nogate skips it. */
+      #phone-gate { display: none; }
+      @media (pointer: coarse) and (not (any-pointer: fine)) {
+        html:not(.nogate) #phone-gate {
+          position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 12px;
+          padding: 18px 22px; text-align: center; overflow-y: auto;
+          background: radial-gradient(ellipse at 50% 18%, #343a5a 0%, #1d2033 45%, var(--ink) 80%);
+        }
+        #phone-gate h1.logo { margin: 0; line-height: 0; animation: gate-bounce 2.4s ease-in-out infinite; }
+        #phone-gate h1.logo svg { width: min(340px, 78vw, 40vh); height: auto; stroke: none; filter: drop-shadow(0 8px 18px #000a); }
+        #phone-gate .elems { display: flex; gap: 12px; }
+        #phone-gate .elems svg { width: 42px; height: 42px; padding: 8px; border-radius: 12px; background: #262a3c; box-shadow: inset 0 -4px 0 #0000004d; stroke-width: 2.2; }
+        #phone-gate .elems svg:nth-child(1) { color: #cdf3d8; }
+        #phone-gate .elems svg:nth-child(2) { color: #65dce9; }
+        #phone-gate .elems svg:nth-child(3) { color: #e7b25e; }
+        #phone-gate .elems svg:nth-child(4) { color: #ff825b; }
+        #phone-gate h2 { font-size: clamp(40px, 12vw, 64px); line-height: .95; text-transform: uppercase; color: var(--acid); text-shadow: 3px 3px 0 #24202d, 6px 6px 0 var(--shadow); transform: rotate(-2deg); }
+        #phone-gate p { margin: 0; max-width: 20em; font: italic 800 clamp(20px, 5.4vw, 26px)/1.15 var(--heading); text-transform: uppercase; color: #f4f1e8; text-shadow: 2px 2px 0 #24202d; }
+        #phone-gate .url { padding: 12px 24px; border-radius: 14px; background: var(--acid); color: var(--ink); text-decoration: none; box-shadow: 6px 6px 0 var(--shadow); font: italic 800 clamp(28px, 8vw, 40px)/1 var(--heading); letter-spacing: .02em; animation: gate-pulse 1.6s ease-in-out infinite; }
+      }
+      @media (pointer: coarse) and (not (any-pointer: fine)) and (max-height: 520px) {
+        html:not(.nogate) #phone-gate { gap: 6px; padding: 8px 16px; }
+        #phone-gate h1.logo svg { width: min(210px, 30vw, 38vh); }
+        #phone-gate .elems { gap: 8px; }
+        #phone-gate .elems svg { width: 32px; height: 32px; padding: 6px; }
+        #phone-gate h2 { font-size: 36px; }
+        #phone-gate p { font-size: 18px; }
+        #phone-gate .url { font-size: 28px; padding: 8px 20px; }
+      }
+      @keyframes gate-bounce { 50% { transform: translateY(-6px) scale(1.03); } }
+      @keyframes gate-pulse { 50% { transform: scale(1.05); } }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation: none !important; transition: none !important; }
       }
@@ -356,6 +403,13 @@
   </head>
   <body>
     <main aria-label="Rift Riot 3D arena"></main>
+    <div id="phone-gate" role="region" aria-label="Play on a computer">
+      <h1 class="logo" aria-label="Rift Riot"></h1>
+      <div class="elems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5h11.5a3 3 0 1 0-3-3"/><path d="M3 12.5h16a3 3 0 1 1-3 3"/><path d="M3 16.5h7"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.2 5 6.3 8.2 6.3 11.2a6.3 6.3 0 0 1-12.6 0C5.7 11.2 7.8 8 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 20 9 8.5l4 6.5 2.5-4L21.5 20z"/><path d="M7.4 11.3 9 13l1.3-1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.8 3.6 5.8 5.6 5.8 11.3a5.8 5.8 0 0 1-11.6 0c0-2.9 1.6-4.6 2.9-5.8.1 1.9.9 3 2 3.3-.3-3.4.3-6.1.9-8.8z"/></svg></div>
+      <h2>Grab a keyboard!</h2>
+      <p>Rift Riot is built for keyboard and mouse. Jump in on a laptop or desktop at</p>
+      <a class="url" href="https://riftriot.online">riftriot.online</a>
+    </div>
     <div id="lobby">
       <button class="icon-btn" id="guide" aria-label="Controls and settings" title="Controls and settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
@@ -441,7 +495,7 @@
         <div class="vitals">
           <svg class="solid" viewBox="0 0 24 24"><path d="M12 21s-8.5-5.6-8.5-11.3A4.7 4.7 0 0 1 12 6.9a4.7 4.7 0 0 1 8.5 2.8C20.5 15.4 12 21 12 21z"/></svg>
           <div class="bars">
-            <div class="gauge" role="meter" aria-label="Health"><i></i><b id="hp">100</b></div>
+            <div class="gauge" role="meter" aria-label="Health"><i class="chip"></i><i class="fill"></i><b id="hp">100</b></div>
             <div class="energy-row" title="Energy"><svg class="solid" viewBox="0 0 24 24"><path d="M13.5 2L4 13.5h6.5L9.5 22 20 10h-6.6z"/></svg><div class="energy-bar"><i id="energy-fill"></i></div></div>
           </div>
         </div>
@@ -498,5 +552,15 @@
         </div>
       </section>
     </div>
+    <script>
+      (function () {
+        var d = document, g = d.getElementById('phone-gate')
+        if (/[?&]nogate(&|=|$)/.test(location.search)) return d.documentElement.classList.add('nogate')
+        if (!matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches) return
+        var logo = d.querySelector('#lobby h1.logo svg')
+        if (logo) g.querySelector('h1.logo').appendChild(logo.cloneNode(true))
+        d.getElementById('lobby').inert = true
+      })()
+    </script>
   </body>
 </html>

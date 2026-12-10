@@ -349,12 +349,18 @@ function beginPlay() {
   hud.hidden = false
   $('.feed').replaceChildren()
   $('#cheer').hidden = true
-  for (const id in slots) slots[id].peak = 0
+  for (const id in slots) {
+    slots[id].peak = 0
+    slots[id].el.classList.remove('pop')
+  }
+  barHp = -1
+  barHpPct = ''
   noteUntil = hitUntil = hurtUntil = 0
   resetInput()
   prev = performance.now()
   acc = 0
   note = ''
+  view.warm()
   lock()
   paintHUD()
   duckMusic(1)
@@ -679,6 +685,11 @@ function handleEvents() {
       else signatureTapUntil = -1
       attackFlashUntil = match.time + .11
     }
+    if (own) {
+      const slot = e.type === 'technique' ? 'quick' : e.type === 'cast' ? 'super' : e.type === 'guard' ? 'shield' : e.type === 'ultimate' ? 'surge'
+        : e.type === 'mobility' && e.text !== 'Dodge' && e.text !== 'Dismount' ? 'power' : ''
+      if (slot) popSlot(slot)
+    }
     const el = e.who as Elem,
       loud = own ? 1 : 0.7 * level
     if (e.type === 'frag') {
@@ -741,7 +752,36 @@ function handleEvents() {
   }
   match.events.length = 0
 }
-const hpFill = $('.gauge i'), hpText = $('#hp'), vitals = $('.vitals'), energyFill = $('#energy-fill')
+/** A short scale pop on an ability slot; re-triggered on every use. Skipped for Calmer camera. */
+function popSlot(id: string) {
+  if (settings.motion) return
+  const el = slots[id].el
+  el.classList.remove('pop')
+  void el.offsetWidth
+  el.classList.add('pop')
+}
+const hpFill = $('.gauge i.fill'), hpChip = $('.gauge i.chip'), hpText = $('#hp'), vitals = $('.vitals'), energyFill = $('#energy-fill')
+// Bars follow the sim every frame; the pale chip trails a health drop, then drains. Heals snap.
+let barHp = -1, barHpPct = '', barEnergyPct = ''
+function paintBars() {
+  const a = match.me,
+    hp = Math.max(0, 100 * a.hp / a.maxHealth),
+    en = Math.max(0, Math.min(100, a.energy / rules.energy * 100)),
+    hpPct = hp + '%',
+    enPct = en + '%'
+  if (hpPct !== barHpPct) {
+    barHpPct = hpPct
+    hpFill.style.width = hpPct
+    if (barHp >= 0 && hp < barHp && !settings.motion) hpChip.classList.add('drain')
+    else hpChip.classList.remove('drain')
+    hpChip.style.width = hpPct
+    barHp = hp
+  }
+  if (enPct !== barEnergyPct) {
+    barEnergyPct = enPct
+    energyFill.style.width = enPct
+  }
+}
 function paintHUD() {
   const a = match.me,
     s = styles[selection],
@@ -749,9 +789,8 @@ function paintHUD() {
   $('#timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
   $('#myscore').textContent = String(a.score)
   hpText.textContent = String(Math.max(0, Math.ceil(a.hp)))
-  hpFill.style.width = Math.max(0, 100 * a.hp / a.maxHealth) + '%'
   vitals.classList.toggle('low', a.hp > 0 && a.hp / a.maxHealth <= 0.3)
-  energyFill.style.width = Math.max(0, Math.min(100, a.energy / rules.energy * 100)) + '%'
+  paintBars()
   const alive = a.hp > 0
   // Ability slots: dim when unavailable, sweep while cooling down.
   setSlot('quick', a.shotCD, alive && selection === 2 && !a.ground, 'Land')
@@ -817,6 +856,7 @@ function frame(now: number) {
     if (net?.outbox.length) sendInputs(net.outbox.splice(0))
     $('.reticle').classList.toggle('fired', match.time < attackFlashUntil)
     view.render(match, match.time, dt, Math.min(1, acc / rules.step))
+    paintBars()
     statsClock -= dt
     if (statsClock <= 0) {
       paintHUD()
