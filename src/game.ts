@@ -309,6 +309,8 @@ let net: null | {
   k: number
   a: number
   snaps: number
+  /** When inputs last went out (frame time, ms). */
+  sentAt: number
 } = null
 const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
@@ -322,7 +324,7 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
     match.humans.add(s.fighter)
     match.inputs[s.fighter] = empty()
   }
-  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0 }
+  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0 }
   beginPlay()
 }
 function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
@@ -332,7 +334,7 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
     events = match.events.splice(0)
   let yaw = me.yaw,
     pitch = me.pitch
-  applyMatch(match, msg.s)
+  applyMatch(match, msg.s!)
   net.k = msg.k
   net.a = msg.a
   net.snaps++
@@ -927,7 +929,11 @@ function frame(now: number) {
       acc -= rules.step
       if (state !== 'live' && !net) break
     }
-    if (net?.outbox.length) sendInputs(net.outbox.splice(0))
+    // Inputs go out about 30 times a second (each message carries every tick since the last), whatever the display rate.
+    if (net?.outbox.length && (now - net.sentAt >= 33 || match.ended)) {
+      sendInputs(net.outbox.splice(0))
+      net.sentAt = now
+    }
     $('.reticle').classList.toggle('fired', match.time < attackFlashUntil)
     view.render(match, match.time, dt, Math.min(1, acc / rules.step))
     paintBars()

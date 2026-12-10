@@ -225,3 +225,12 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - After: 25.7 MB per game second; shader look-ups during play went from about 2,800 to under 100 per 15 s. The remainder is the sim (move, segmentBox, contains, floor), which is guarded (G2) and left.
 - Checks: npm test 74, poses unchanged, signature captures pixel-identical, real matches in Chromium and WebKit with no console errors.
 
+## 3.1 Snapshot diet, part 1: deltas and input batching (2026-12-10, deployed)
+- Measured first (tools/audit/netsize.cjs): snapshots were 250-270 KB/s as JSON, but the live server already negotiates WebSocket compression, so the real wire was 25-29 KB/s. The plan's 253 KB/s was the uncompressed figure.
+- src/net/delta.ts: lossless deltas against the previous snapshot on the same connection (WebSocket messages arrive whole and in order). A new or rejoining connection gets one whole snapshot first. Only browsers whose hello says delta: true get deltas, so pages opened before this deploy keep getting whole snapshots.
+- roundDerived rounds the attack-form centrelines and widths of Air, Water and Fire to 1 mm on the wire. The sim rebuilds them every tick before reading them, so prediction stays bit-exact (a new test loads a rounded snapshot and runs 300 ticks against the server copy on every map). Earth's lines are real state and stay exact.
+- Result: 41-46 KB/s uncompressed (was about 250), about 19-21 KB/s on the wire (was 25-29). The client parses about a fifth of the JSON.
+- Inputs now go out about 30 times a second (was once per display frame, 60-144).
+- Checks: npm test 75; tools/audit/net.cjs at 0, 80 and 160 ms lag: one whole snapshot then deltas, 18 snapshots and 30 input messages a second, views agree, no new console errors (the favicon 404 is also on the live site). No sim file changed.
+- Next in 3.1: smoothing (rivals from a ~110 ms interpolation buffer, own corrections blended out over ~150 ms).
+

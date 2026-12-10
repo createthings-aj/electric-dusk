@@ -17,6 +17,7 @@ import { useMap } from '../../src/level'
 import { mapById } from '../../src/maps'
 import type { MapDef } from '../../src/maps/types'
 import { encodeMatch, unpackInput } from '../../src/net/snapshot'
+import { diff, roundDerived } from '../../src/net/delta'
 import anchorData from '../../src/net/anchors.json'
 
 export interface Env {
@@ -54,7 +55,8 @@ type Meta = {
   code: string; quick: boolean; phase: Phase; voteEndsAt: number | null; map: MapId | null; seed: number | null; startsAt: number | null
 }
 /** What each socket remembers about its player; survives hibernation. */
-type Attachment = { id: string; name: string; fighter: number; vote: MapId | null; joined: number } | null
+/** delta: the browser reads delta snapshots (pages loaded before they existed get whole ones). */
+type Attachment = { id: string; name: string; fighter: number; vote: MapId | null; joined: number; delta?: boolean } | null
 
 /** A fight in progress. Kept in memory only: the room stays awake while it runs. */
 type Game = {
@@ -66,6 +68,9 @@ type Game = {
   /** When each player's inputs last arrived (ms). */
   heard: Map<string, number>
   events: NetEvent[]
+  /** The last snapshot sent, and the connections that have it (they get the next one as a delta). */
+  sent: Record<string, unknown> | null
+  based: WeakSet<WebSocket>
   tick: number
   last: number
   acc: number
@@ -170,7 +175,7 @@ export class Room extends DurableObject<Env> {
       match.humans.add(s.fighter)
       match.inputs[s.fighter] = empty()
     }
-    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], tick: 0, last: Date.now(), acc: 0,
+    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0,
       timer: setInterval(() => this.step(), 8) }
     m.phase = 'playing'
     m.startsAt = null
@@ -223,14 +228,22 @@ export class Room extends DurableObject<Env> {
 
   private snapshot() {
     const g = this.game!
-    const body = JSON.stringify(encodeMatch(g.match)),
-      events = JSON.stringify(g.events)
+    // Messages arrive whole and in order, so a connection that got the last snapshot gets only what changed.
+    const snap = roundDerived(encodeMatch(g.match)),
+      events = JSON.stringify(g.events),
+      based = new WeakSet<WebSocket>()
+    let full = '', delta = ''
     g.events = []
     for (const { ws, a } of this.players()) {
       try {
-        ws.send('{"t":"snap","k":' + g.tick + ',"a":' + (g.acks.get(a.id) ?? 0) + ',"e":' + events + ',"s":' + body + '}')
+        const head = '{"t":"snap","k":' + g.tick + ',"a":' + (g.acks.get(a.id) ?? 0) + ',"e":' + events
+        if (a.delta && g.sent && g.based.has(ws)) ws.send(head + ',"d":' + (delta ||= JSON.stringify(diff(g.sent, snap) ?? {})) + '}')
+        else ws.send(head + ',"s":' + (full ||= JSON.stringify(snap)) + '}')
+        based.add(ws)
       } catch {}
     }
+    g.sent = snap
+    g.based = based
   }
 
   private async endMatch() {
@@ -321,7 +334,7 @@ export class Room extends DurableObject<Env> {
       const slot = this.game?.slots.find((s) => s.id === id)
       ws.serializeAttachment({
         id, name: cleanName(msg.name), fighter: slot?.fighter ?? this.freeFighter(id, clampFighter(msg.fighter)),
-        vote: old?.a.vote ?? null, joined: old?.a.joined ?? Date.now(),
+        vote: old?.a.vote ?? null, joined: old?.a.joined ?? Date.now(), delta: msg.delta === true,
       } satisfies Attachment)
       // Rejoining a fight in progress: take the fighter back from the bot.
       if (slot && this.game) {

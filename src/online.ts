@@ -1,5 +1,6 @@
 // The map picker (solo: click a map to play) and the online lobby (rooms of up to 4, map vote).
 // The server is in server/; the shared protocol in src/net/protocol.ts.
+import { patch } from './net/delta'
 import { maps, mapById } from './maps'
 import type { MapDef } from './maps/types'
 import { lobbyServer } from './net/config'
@@ -140,12 +141,19 @@ function connect(code: string, quick: boolean) {
   socket = ws
   ws.onopen = () => {
     retries = 0
-    send({ t: 'hello', id: playerId, name: playerName(), fighter: hooks.fighter() })
+    send({ t: 'hello', id: playerId, name: playerName(), fighter: hooks.fighter(), delta: true })
   }
+  // The last whole snapshot on this connection; deltas patch it.
+  let base: Record<string, unknown> | null = null
   ws.onmessage = (e) => later(() => receive(e.data))
   const receive = (data: string) => {
     const msg = JSON.parse(data) as ServerMsg
-    if (msg.t === 'snap') return hooks.snapshot(msg)
+    if (msg.t === 'snap') {
+      if (msg.s) base = msg.s
+      else if (base) base = patch(base, msg.d) as Record<string, unknown>
+      else return // a delta without its base cannot happen on one connection; skip it
+      return hooks.snapshot({ ...msg, s: base })
+    }
     if (msg.t === 'start') {
       $('#online').hidden = true
       return hooks.start(msg)

@@ -10,6 +10,7 @@ import { segmentBox, spawns, supplies, solids, contains, useMap, signalWorks } f
 import { maps } from '../src/maps'
 import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
 import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
+import { diff, patch, roundDerived } from '../src/net/delta'
 import fixture from './release-anchors.json'
 import golden from './golden-replay.json'
 import { createHash } from 'node:crypto'
@@ -983,6 +984,33 @@ check('online lobby: vote map list matches the maps, tally and names behave', ()
   assert.equal(cleanName('x'.repeat(40)).length, 16)
   for (let i = 0; i < 50; i++) assert(isCode(makeCode()))
   assert(!isCode('RIOT7') && !isCode('raz47') && isCode('RAZ47'))
+})
+check('online: deltas rebuild every snapshot, and rounded snapshots still predict exactly, on every map', () => {
+  for (const def of maps) {
+    useMap(def)
+    try {
+      const a = new Match(-1, 1, anchors, rules.seconds, rules.limit, 99)
+      let sent: unknown = null, client: unknown = null, rounded = 0
+      for (let t = 1; t <= 1200; t++) {
+        a.tick(empty())
+        rounded += a.forms.filter((f) => f.style !== 2).length
+        if (t % 5) continue
+        const snap = roundDerived(encodeMatch(a))
+        const wire = JSON.parse(JSON.stringify(sent ? diff(sent, snap) ?? {} : { '$=': snap }))
+        client = patch(client, wire)
+        assert.equal(JSON.stringify(client), JSON.stringify(snap), def.name + ': delta at tick ' + t)
+        sent = snap
+      }
+      // A client that loads the rounded snapshot and runs the same ticks ends up exactly where the server does.
+      const b = new Match(-1, 1, anchors, rules.seconds, rules.limit, 1)
+      applyMatch(b, JSON.parse(JSON.stringify(client)))
+      for (let t = 0; t < 300; t++) { a.tick(empty()); b.tick(empty()) }
+      assert.equal(JSON.stringify(encodeMatch(b)), JSON.stringify(encodeMatch(a)), def.name + ': prediction from a rounded snapshot')
+      assert(rounded > 0, def.name + ': forms with rounded lines were in flight')
+    } finally {
+      useMap(signalWorks)
+    }
+  }
 })
 check('online: a snapshot reloads a running match exactly, on every map', () => {
   for (const def of maps) {

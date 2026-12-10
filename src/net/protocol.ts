@@ -35,7 +35,8 @@ export type Slot = { id: string; name: string; fighter: number }
 export type NetEvent = { type: string; who: number; other?: number; text?: string; p?: { x: number; y: number; z: number } }
 
 export type ClientMsg =
-  | { t: 'hello'; id: string; name: string; fighter: number }
+  /** delta: this browser reads delta snapshots. */
+  | { t: 'hello'; id: string; name: string; fighter: number; delta?: boolean }
   | { t: 'fighter'; fighter: number }
   | { t: 'vote'; map: MapId }
   /** Host only: start the vote (private rooms), or back to the room after a map is chosen. */
@@ -49,8 +50,9 @@ export type ServerMsg =
   | { t: 'error'; reason: 'full' | 'bad-room' | 'bad-message' }
   /** The fight begins (or is rejoined): everyone builds the same Match from map and seed. */
   | { t: 'start'; map: MapId; seed: number; slots: Slot[] }
-  /** k: server tick; a: the last of your inputs it has used; s: the whole match (encodeMatch); e: events since the last one. */
-  | { t: 'snap'; k: number; a: number; s: Record<string, unknown>; e: NetEvent[] }
+  /** k: server tick; a: the last of your inputs it has used; e: events since the last one; then either s, the whole
+   * match (encodeMatch), or d, a delta against the previous snapshot on this connection (src/net/delta.ts). */
+  | { t: 'snap'; k: number; a: number; s?: Record<string, unknown>; d?: unknown; e: NetEvent[] }
   | { t: 'end' }
 
 // Room codes avoid letters and digits that are easy to mix up (I/1, O/0).

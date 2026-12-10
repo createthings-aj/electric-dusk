@@ -15,3 +15,5 @@ Scripts that film and measure the real game for `docs/audit/AUDIT-PLAN.md`. They
 
 `harness.ts` is the page these scripts load: the game's own `ArenaView` and `Match` with a spectator camera. `page.js` adds placement and contact-sheet helpers. Set `NOBUILD=1` to reuse the last build. Guard G3 (the golden replay) is part of `npm test`.
 - `alloc.cjs [seconds]`: garbage by function during a bot match (Chromium sampling heap profiler, after a 15 s warm-up). Map `harness.js:line` to a source file with the `// src/...` module markers in the bundle.
+- `netsize.cjs`: snapshot bandwidth per map (whole, delta, deflated, and on the wire with permessage-deflate as the live server negotiates); checks every delta rebuilds its snapshot.
+- `net.cjs [lagMs] [seconds]`: two-browser online check (Chromium host, WebKit guest) against a local `wrangler dev`: snapshot and input message rates, whole vs delta, view agreement, console errors.
