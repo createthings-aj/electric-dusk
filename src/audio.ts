@@ -1,9 +1,9 @@
-// Rift Riot sound: every effect and every song is synthesised live with Web Audio,
-// so audio adds nothing to the download and needs no third-party licences.
+// Rift Riot sound. Element effects are CC0 recordings (src/sound/CREDITS.md) with synth layers for punch;
+// UI and movement sounds are synthesised live; the three songs are original renders (music/funk.py).
 // Signal path: voices → sfx bus / music bus → compressor → speakers.
 
 let ctx: BaseAudioContext | undefined
-let master: GainNode, sfxBus: GainNode, musicBus: GainNode, musicDuck: GainNode, echo: DelayNode
+let master: GainNode, sfxBus: GainNode, musicBus: GainNode, musicDuck: GainNode
 let noise: AudioBuffer
 let enabled = { sound: true, music: true }
 
@@ -26,26 +26,13 @@ function build(c: BaseAudioContext) {
   sfxBus = ctx.createGain()
   musicBus = ctx.createGain()
   musicDuck = ctx.createGain()
-  musicBus.gain.value = enabled.music ? 0.5 : 0
+  musicBus.gain.value = enabled.music ? 0.42 : 0
   sfxBus.connect(master)
   musicBus.connect(musicDuck).connect(master)
   master.connect(limiter).connect(ctx.destination)
-  // A short dotted-eighth echo gives the chord stabs some room.
-  echo = ctx.createDelay(1)
-  echo.delayTime.value = 0.34
-  const feedback = ctx.createGain(),
-    tone = ctx.createBiquadFilter(),
-    wet = ctx.createGain()
-  feedback.gain.value = 0.28
-  tone.type = 'lowpass'
-  tone.frequency.value = 2600
-  wet.gain.value = 0.35
-  echo.connect(tone).connect(feedback).connect(echo)
-  tone.connect(wet).connect(musicBus)
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-
 }
 
 /** Call from a user gesture: browsers only allow audio to start after one. */
@@ -62,7 +49,8 @@ export function setAudio(sound: boolean, music: boolean) {
   if (!ctx) return
   const t = ctx.currentTime
   master.gain.setTargetAtTime(sound ? 0.9 : 0, t, 0.05)
-  musicBus.gain.setTargetAtTime(music ? 0.5 : 0, t, 0.2)
+  musicBus.gain.setTargetAtTime(music ? 0.42 : 0, t, 0.2)
+  syncPlayer()
   if (ctx instanceof AudioContext) void (sound ? ctx.resume() : ctx.suspend()).catch(() => {})
 }
 
@@ -144,8 +132,61 @@ function hiss(
 }
 
 // ── Sound effects ────────────────────────────────────────────────────────────
-// Each element has its own colour: Air is airy whooshes and whistles, Water is
-// splashes and bubbles, Earth is low thuds and rubble, Fire is crackle and roar.
+// Element sounds are short CC0 recordings from Freesound (credits in
+// src/sound/CREDITS.md), cut and level-matched; synth layers add punch under them.
+
+import airAttack from './sound/sfx/air_attack.mp3'
+import airDash from './sound/sfx/air_dash.mp3'
+import airSuper from './sound/sfx/air_super.mp3'
+import waterAttack from './sound/sfx/water_attack.mp3'
+import waterDash from './sound/sfx/water_dash.mp3'
+import waterSuper from './sound/sfx/water_super.mp3'
+import earthAttack from './sound/sfx/earth_attack.mp3'
+import earthDash from './sound/sfx/earth_dash.mp3'
+import earthSuper from './sound/sfx/earth_super.mp3'
+import earthWall from './sound/sfx/earth_wall.mp3'
+import fireAttack from './sound/sfx/fire_attack.mp3'
+import fireDash from './sound/sfx/fire_dash.mp3'
+import fireSuper from './sound/sfx/fire_super.mp3'
+
+const sampleUrls = {
+  attack: [airAttack, waterAttack, earthAttack, fireAttack],
+  dash: [airDash, waterDash, earthDash, fireDash],
+  super: [airSuper, waterSuper, earthSuper, fireSuper],
+  wall: [earthWall],
+}
+type SampleKind = keyof typeof sampleUrls
+const samples: Partial<Record<SampleKind, (AudioBuffer | undefined)[]>> = {}
+let samplesLoading: Promise<unknown> | undefined
+/** Decodes the recordings once; until they arrive the synth versions play. */
+export function loadSamples() {
+  const c = ctx
+  if (!c || samplesLoading) return samplesLoading
+  samplesLoading = Promise.all(
+    (Object.keys(sampleUrls) as SampleKind[]).flatMap((kind) =>
+      sampleUrls[kind].map(async (url, i) => {
+        try {
+          const data = await (await fetch(url)).arrayBuffer()
+          ;(samples[kind] ??= [])[i] = await c.decodeAudioData(data)
+        } catch {}
+      }),
+    ),
+  )
+  return samplesLoading
+}
+function sample(kind: SampleKind, i: number, out: Out, t: number, gain = 1, rate = 1) {
+  const buffer = samples[kind]?.[i]
+  if (!buffer) return false
+  const s = ctx!.createBufferSource(),
+    g = ctx!.createGain()
+  s.buffer = buffer
+  // A little pitch variation keeps repeated attacks from sounding identical.
+  s.playbackRate.value = rate * (0.94 + Math.random() * 0.12)
+  g.gain.value = gain
+  s.connect(g).connect(out)
+  s.start(t)
+  return true
+}
 
 export type Element = 0 | 1 | 2 | 3
 function play(pan: number, level: number, draw: (out: Out, t: number) => void) {
@@ -153,11 +194,19 @@ function play(pan: number, level: number, draw: (out: Out, t: number) => void) {
   if (!c || level < 0.02) return
   draw(output(pan, level), c.currentTime + 0.005 + shift)
 }
+/** A short low-end hit under big moments. */
+function thump(o: Out, t: number, from = 120, to = 38, length = 0.3, peak = 0.7) {
+  osc(o, 'sine', from, to, t, length, peak, 0.002)
+}
 
 export const sfx = {
   /** Basic attack. */
   attack(e: Element, pan = 0, level = 1) {
     play(pan, level, (o, t) => {
+      if (sample('attack', e, o, t, 0.9)) {
+        if (e === 2) thump(o, t, 110, 45, 0.18, 0.45)
+        return
+      }
       if (e === 0) {
         hiss(o, 'bandpass', 900, 4200, t, 0.16, 0.5, 2.5)
         osc(o, 'sine', 1400, 2300, t, 0.1, 0.06)
@@ -170,11 +219,10 @@ export const sfx = {
       } else {
         hiss(o, 'highpass', 1600, 3000, t, 0.14, 0.32, 0.7)
         osc(o, 'sawtooth', 190, 90, t, 0.18, 0.12)
-        for (let i = 0; i < 4; i++) hiss(o, 'bandpass', 3000 + Math.random() * 3000, 2000, t + Math.random() * 0.15, 0.02, 0.3, 4, 0.001)
       }
     })
   },
-  /** A super move winding up. */
+  /** A super move winding up: a rising element-coloured swell. */
   charge(e: Element, pan = 0, level = 1) {
     play(pan, level, (o, t) => {
       const base = [520, 260, 90, 180][e]
@@ -185,38 +233,37 @@ export const sfx = {
   /** A super move landing. */
   release(e: Element, pan = 0, level = 1) {
     play(pan, level, (o, t) => {
-      if (e === 0) {
-        hiss(o, 'bandpass', 3000, 400, t, 0.5, 0.7, 1.8, 0.01)
-        osc(o, 'sine', 1900, 500, t, 0.35, 0.1)
-      } else if (e === 1) {
-        hiss(o, 'lowpass', 5200, 260, t, 0.7, 0.8, 0.8, 0.02)
-        osc(o, 'sine', 180, 70, t, 0.4, 0.35)
-        for (let i = 0; i < 6; i++) osc(o, 'sine', 400 + Math.random() * 600, 900 + Math.random() * 700, t + 0.1 + i * 0.06, 0.05, 0.06)
-      } else if (e === 2) {
-        osc(o, 'sine', 110, 32, t, 0.55, 0.9, 0.002)
-        hiss(o, 'lowpass', 2400, 120, t, 0.6, 0.7, 1.2)
-        for (let i = 0; i < 5; i++) hiss(o, 'bandpass', 300 + Math.random() * 500, 200, t + 0.06 + i * 0.07, 0.06, 0.35, 3)
-      } else {
-        hiss(o, 'lowpass', 600, 4200, t, 0.5, 0.7, 0.8, 0.03)
-        osc(o, 'sawtooth', 90, 45, t, 0.5, 0.25)
-        for (let i = 0; i < 9; i++) hiss(o, 'bandpass', 2500 + Math.random() * 4000, 2000, t + Math.random() * 0.45, 0.02, 0.35, 5, 0.001)
-      }
+      const recorded = sample('super', e, o, t, 1)
+      thump(o, t, [140, 120, 100, 130][e], 36, [0.25, 0.4, 0.55, 0.35][e], [0.35, 0.55, 0.85, 0.6][e])
+      if (recorded) return
+      if (e === 0) hiss(o, 'bandpass', 3000, 400, t, 0.5, 0.7, 1.8, 0.01)
+      else if (e === 1) hiss(o, 'lowpass', 5200, 260, t, 0.7, 0.8, 0.8, 0.02)
+      else if (e === 2) hiss(o, 'lowpass', 2400, 120, t, 0.6, 0.7, 1.2)
+      else hiss(o, 'lowpass', 600, 4200, t, 0.5, 0.7, 0.8, 0.03)
     })
   },
-  /** The Surge ultimate. */
+  /** The Surge ultimate: a riser into the element's super, doubled up. */
   surge(e: Element, pan = 0, level = 1) {
     play(pan, level, (o, t) => {
       osc(o, 'sawtooth', 110, 880, t, 0.45, 0.16, 0.02)
       osc(o, 'square', 165, 1320, t, 0.45, 0.08, 0.02, 7)
       hiss(o, 'bandpass', 300, 6000, t, 0.5, 0.35, 2)
-      osc(o, 'sine', 60, 40, t + 0.45, 0.5, 0.6, 0.004)
+      thump(o, t + 0.45, 70, 30, 0.6, 0.9)
+      sample('super', e, o, t + 0.4, 1, 0.85)
     })
     this.release(e, pan, level * 0.8)
   },
   mobility(e: Element, pan = 0, level = 1) {
     play(pan, level, (o, t) => {
+      if (sample('dash', e, o, t, 0.75)) return
       hiss(o, 'bandpass', [1800, 900, 400, 1200][e], [5200, 2600, 900, 4200][e], t, 0.16, 0.35, 2)
-      if (e === 3) hiss(o, 'highpass', 3000, 3000, t, 0.12, 0.2)
+    })
+  },
+  /** Earth raising a wall or folding a ramp. */
+  wall(pan = 0, level = 1) {
+    play(pan, level, (o, t) => {
+      sample('wall', 0, o, t, 1)
+      thump(o, t, 90, 35, 0.35, 0.6)
     })
   },
   jump(pan = 0, level = 1) {
@@ -348,263 +395,72 @@ export const sfx = {
 }
 
 // ── Music ────────────────────────────────────────────────────────────────────
-// Three original funk tracks, sequenced on a 16-step grid and cycled in order.
+// Three original funk tracks composed note by note with music-skill (sources in
+// music/funk.py) and played on CC0 sampled drums and bass plus Surge XT synths.
+// They stream from MP3 files and play in order, then start over.
 
-type Part = { kick: string; snare: string; hat: string; open?: string; clap?: string }
-type Section = {
-  bars: number
-  drums: Part
-  bass?: string // 16 steps: a digit indexes the bar's bass notes, '-' holds, '.' rests, '^' is a slapped octave
-  stab?: string // 16 steps: 'x' plays the bar's chord
-  lead?: (number | null)[] // 16 steps of semitones above the key root, or null
-  fill?: boolean // last bar gets a snare fill
-}
-type Song = {
-  title: string
-  bpm: number
-  swing: number
-  root: number // MIDI note of the key
-  chords: number[][] // per-bar chord as semitones above root (cycled)
-  bassNotes: number[][] // per-bar bass note choices (cycled)
-  stabVoice: 'clav' | 'brass' | 'organ'
-  sections: Section[]
-}
+import riotStrut from './sound/music/riot_strut.mp3'
+import neonHustle from './sound/music/neon_hustle.mp3'
+import turboGroove from './sound/music/turbo_groove.mp3'
 
-const four: Part = { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.' }
-const funkBeat: Part = { kick: 'x.....x...x..x..', snare: '....x..x.x..x...', hat: 'xxxxxxxxxxxxxxxx' }
-const breakBeat: Part = { kick: 'x.x.......x.....', snare: '....x.....x.x...', hat: 'x.xxx.xxx.xxx.xx', clap: '............x...' }
-const sparse: Part = { kick: 'x.........x.....', snare: '............x...', hat: 'x...x...x...x...' }
-
-export const songs: Song[] = [
-  {
-    title: 'Riot Strut',
-    bpm: 124,
-    swing: 0.12,
-    root: 40, // E
-    chords: [[12, 15, 19, 22], [17, 21, 24, 26]], // Em7 → A9
-    bassNotes: [[0, 12, 10, 7], [5, 17, 7, 4]],
-    stabVoice: 'clav',
-    sections: [
-      { bars: 4, drums: sparse, bass: '0..0..2.0.3..1.0' },
-      { bars: 8, drums: funkBeat, bass: '0..0^.2.0.3.^1.0', stab: '.x..x.x..x..x.x.' },
-      { bars: 8, drums: funkBeat, bass: '0..0^.2.0.3.^1.0', stab: '.x..x.x..x..x.x.', lead: [12, null, 15, null, 17, 19, null, 22, null, 19, 17, null, 15, null, 12, null], fill: true },
-      { bars: 4, drums: breakBeat, bass: '0.....0.^...2...', stab: 'x.......x.......' },
-      { bars: 8, drums: funkBeat, bass: '0..0^.2.0.3.^1.0', stab: '.x..x.x..x..x.x.', lead: [24, 22, 19, null, 17, null, 19, 22, 24, null, 27, null, 24, 22, 19, null], fill: true },
-    ],
-  },
-  {
-    title: 'Neon Hustle',
-    bpm: 130,
-    swing: 0.06,
-    root: 43, // G
-    chords: [[10, 14, 17, 21], [15, 19, 22, 26], [13, 17, 20, 24], [12, 15, 19, 22]], // Gm9-ish disco turnaround
-    bassNotes: [[0, 12], [5, 17], [3, 15], [2, 14]],
-    stabVoice: 'organ',
-    sections: [
-      { bars: 4, drums: four, bass: '0.1.0.1.0.1.0.1.' },
-      { bars: 8, drums: four, bass: '0.1.0.1.0.1.0.1.', stab: '..x...x...x..xx.' },
-      { bars: 8, drums: { ...four, clap: '....x.......x...' }, bass: '0.1.0.1.0.1.0^1.', stab: '..x...x...x..xx.', lead: [19, null, 22, 24, null, 22, 19, null, 17, null, 19, null, 15, null, null, null], fill: true },
-      { bars: 4, drums: sparse, bass: '0-------1-------', stab: 'x...............' },
-      { bars: 8, drums: { ...four, clap: '....x.......x...' }, bass: '0.1.0.1.0.1.0^1.', stab: '..x...x...x..xx.', lead: [26, 24, 22, 19, 22, 24, null, 26, null, 29, null, 26, 24, null, 22, null], fill: true },
-    ],
-  },
-  {
-    title: 'Turbo Groove',
-    bpm: 138,
-    swing: 0.1,
-    root: 46, // B♭
-    chords: [[10, 13, 17, 20], [15, 19, 22, 25], [18, 22, 25, 29], [20, 24, 27, 30]], // B♭m7 · E♭9 · G♭ · A♭7
-    bassNotes: [[0, 12, 10], [5, 17, 15], [8, 20, 18], [10, 22, 20]],
-    stabVoice: 'brass',
-    sections: [
-      { bars: 4, drums: breakBeat, bass: '0..0..1...2..1..' },
-      { bars: 8, drums: breakBeat, bass: '0..0^.1...2.^1..', stab: 'x..x......x.....' },
-      { bars: 8, drums: funkBeat, bass: '0..0^.1.0.2.^1.0', stab: 'x..x....x..x..x.', lead: [12, null, 15, 17, null, 20, null, 17, 22, null, 20, null, 17, 15, null, null], fill: true },
-      { bars: 4, drums: sparse, bass: '0.......^.......', stab: 'x.......x.......' },
-      { bars: 8, drums: funkBeat, bass: '0..0^.1.0.2.^1.0', stab: 'x..x....x..x..x.', lead: [24, 24, null, 22, null, 20, 22, null, 24, null, 27, 29, null, 27, 24, null], fill: true },
-    ],
-  },
+export const songs = [
+  { title: 'Riot Strut', url: riotStrut },
+  { title: 'Neon Hustle', url: neonHustle },
+  { title: 'Turbo Groove', url: turboGroove },
 ]
-
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
-
-function kick(t: number) {
-  const o = output(0, 1, musicBus)
-  osc(o, 'sine', 150, 42, t, 0.16, 0.9, 0.002)
-  osc(o, 'triangle', 900, 300, t, 0.012, 0.15, 0.001)
-}
-function snare(t: number, level = 1) {
-  const o = output(0.05, level, musicBus)
-  hiss(o, 'bandpass', 2200, 1600, t, 0.14, 0.45, 0.8, 0.002)
-  osc(o, 'triangle', 220, 170, t, 0.07, 0.28, 0.001)
-}
-function clap(t: number) {
-  const o = output(-0.05, 1, musicBus)
-  for (let i = 0; i < 3; i++) hiss(o, 'bandpass', 1300, 1100, t + i * 0.011, i === 2 ? 0.14 : 0.01, 0.35, 1.5, 0.001)
-}
-function hat(t: number, open: boolean, accent: boolean) {
-  const o = output(0.25, 1, musicBus)
-  hiss(o, 'highpass', 8000, 8000, t, open ? 0.16 : 0.025, accent ? 0.18 : 0.1, 0.7, 0.001)
-}
-function bass(t: number, midi: number, length: number, slap: boolean) {
-  const c = ctx!
-  const o = output(0, 1, musicBus)
-  const f = c.createBiquadFilter()
-  f.type = 'lowpass'
-  f.Q.value = slap ? 8 : 5
-  f.frequency.setValueAtTime(slap ? 3200 : 1600, t)
-  f.frequency.exponentialRampToValueAtTime(220, t + length * 0.8)
-  f.connect(o)
-  osc(f, 'sawtooth', hz(midi), hz(midi), t, length, slap ? 0.34 : 0.3, 0.004)
-  osc(f, 'square', hz(midi - 12), hz(midi - 12), t, length, 0.16, 0.004)
-}
-function stab(t: number, notes: number[], voice: Song['stabVoice'], length: number) {
-  const c = ctx!
-  const o = output(-0.2, 1, musicBus)
-  o.connect(echo)
-  const f = c.createBiquadFilter()
-  f.type = voice === 'organ' ? 'lowpass' : 'bandpass'
-  f.Q.value = voice === 'clav' ? 2.5 : 0.8
-  f.frequency.setValueAtTime(voice === 'clav' ? 2400 : voice === 'brass' ? 3000 : 2200, t)
-  if (voice !== 'organ') f.frequency.exponentialRampToValueAtTime(700, t + length)
-  f.connect(o)
-  const each = 0.1 / notes.length
-  for (const n of notes) {
-    if (voice === 'clav') osc(f, 'square', hz(n), hz(n), t, length * 0.6, each * 1.4, 0.002)
-    else if (voice === 'brass') {
-      osc(f, 'sawtooth', hz(n), hz(n), t, length, each * 1.3, 0.02, -8)
-      osc(f, 'sawtooth', hz(n), hz(n), t, length, each * 1.3, 0.02, 8)
-    } else {
-      osc(f, 'sine', hz(n), hz(n), t, length, each * 1.6, 0.004)
-      osc(f, 'square', hz(n + 12), hz(n + 12), t, length * 0.5, each * 0.35, 0.004)
-    }
-  }
-}
-function lead(t: number, midi: number, length: number) {
-  const c = ctx!
-  const o = output(0.2, 1, musicBus)
-  o.connect(echo)
-  const vib = c.createOscillator(),
-    depth = c.createGain()
-  vib.frequency.value = 5.5
-  depth.gain.value = 9
-  vib.connect(depth)
-  const a = osc(o, 'square', hz(midi), hz(midi), t, length, 0.055, 0.01)
-  const b = osc(o, 'triangle', hz(midi + 12), hz(midi + 12), t, length, 0.05, 0.01)
-  depth.connect(a.detune)
-  depth.connect(b.detune)
-  vib.start(t)
-  vib.stop(t + length + 0.05)
-}
-
 let songIndex = 0,
-  bar = 0,
-  step = 0,
-  nextTime = 0,
-  timer: ReturnType<typeof setInterval> | undefined,
+  player: HTMLAudioElement | undefined,
   onSong: ((title: string) => void) | undefined
 
-function sectionAt(song: Song, b: number) {
-  let start = 0
-  for (const s of song.sections) {
-    if (b < start + s.bars) return { section: s, barInSection: b - start }
-    start += s.bars
-  }
-  return null
+function playSong() {
+  if (!player) return
+  player.src = songs[songIndex].url
+  void player.play().catch(() => {})
+  onSong?.(songs[songIndex].title)
 }
-function schedule(until?: number) {
-  const c = audioContext()
-  if (!c) return
-  if (nextTime < c.currentTime) nextTime = c.currentTime + 0.05
-  while (nextTime < (until ?? c.currentTime + 0.15)) {
-    const song = songs[songIndex]
-    let place = sectionAt(song, bar)
-    if (!place) {
-      songIndex = (songIndex + 1) % songs.length
-      bar = step = 0
-      nextTime += 60 / songs[songIndex].bpm // a beat of breath between songs
-      onSong?.(songs[songIndex].title)
-      continue
-    }
-    const { section, barInSection } = place,
-      sixteenth = 60 / song.bpm / 4,
-      t = nextTime + (step % 2 ? sixteenth * song.swing : 0),
-      d = section.drums,
-      lastBar = barInSection === section.bars - 1
-    if (enabled.music) {
-      const fill = section.fill && lastBar && step >= 12
-      if (d.kick[step] === 'x') kick(t)
-      if (fill) snare(t, 0.5 + (step - 12) * 0.15)
-      else if (d.snare[step] === 'x') snare(t)
-      if (d.clap?.[step] === 'x') clap(t)
-      const open = d.open?.[step] === 'x'
-      if (open || d.hat[step] === 'x') hat(t, open, step % 4 === 0)
-      const chordAt = song.chords[bar % song.chords.length].map((n) => n + song.root),
-        bassAt = song.bassNotes[bar % song.bassNotes.length]
-      const b = section.bass?.[step]
-      if (b && b !== '.' && b !== '-') {
-        let hold = 1
-        while (section.bass![step + hold] === '-') hold++
-        const slap = b === '^'
-        bass(t, song.root + (slap ? bassAt[0] + 12 : bassAt[Number(b) % bassAt.length]), sixteenth * hold * 0.9, slap)
-      }
-      if (section.stab?.[step] === 'x') stab(t, chordAt, song.stabVoice, sixteenth * 1.6)
-      const l = section.lead?.[step]
-      if (l != null && barInSection % 2 === 0) {
-        let hold = 1
-        while (step + hold < 16 && section.lead![step + hold] == null) hold++
-        lead(t, song.root + 12 + l, sixteenth * Math.min(hold, 3) * 0.9)
-      }
-    }
-    nextTime += sixteenth
-    if (++step === 16) {
-      step = 0
-      bar++
-    }
-  }
-}
-
-/** Starts the playlist (idempotent). Songs cycle in order forever. */
+/** Starts the playlist (idempotent). Songs play in order, then the list starts over. */
 export function startMusic(onChange?: (title: string) => void) {
   onSong = onChange ?? onSong
-  if (timer || !ctx) return
-  nextTime = 0
-  timer = setInterval(schedule, 25)
-  schedule()
-  onSong?.(songs[songIndex].title)
+  const c = ctx
+  if (player || !(c instanceof AudioContext)) return
+  player = new Audio()
+  player.preload = 'auto'
+  player.crossOrigin = 'anonymous'
+  // Routed through Web Audio so the music setting and menu ducking apply to it.
+  c.createMediaElementSource(player).connect(musicBus)
+  player.addEventListener('ended', () => {
+    songIndex = (songIndex + 1) % songs.length
+    playSong()
+  })
+  playSong()
 }
 export function nowPlaying() {
   return songs[songIndex].title
 }
 export function skipSong() {
   songIndex = (songIndex + 1) % songs.length
-  bar = step = 0
-  onSong?.(songs[songIndex].title)
+  playSong()
+}
+/** Pauses the stream while music is off, so it costs nothing. */
+function syncPlayer() {
+  if (!player) return
+  if (enabled.music && enabled.sound) void player.play().catch(() => {})
+  else player.pause()
 }
 
-/** Renders audio offline (for previews and checks): a song from its start, or a sequence of effects. */
-export async function renderOffline(seconds: number, draw: { song?: number; effects?: (t: (at: number) => void) => void }) {
-  const saved = { ctx, songIndex, bar, step, nextTime, enabled }
+/** Renders effects offline (for previews and checks). */
+export async function renderOffline(seconds: number, effects: (at: (time: number) => void) => void) {
+  const saved = { ctx, enabled }
   const c = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100)
   build(c)
   offline = true
   enabled = { sound: true, music: true }
   try {
-    if (draw.song != null) {
-      songIndex = draw.song
-      bar = step = 0
-      nextTime = 0.05
-      schedule(seconds)
-    }
-    draw.effects?.((at) => {
-      // Effects play "now": move the clock by starting a fresh context offset is not possible offline,
-      // so effects are drawn with a time shift instead.
-      shift = at
-    })
+    effects((at) => (shift = at))
     return await c.startRendering()
   } finally {
     offline = false
     shift = 0
-    ;({ ctx, songIndex, bar, step, nextTime, enabled } = saved)
+    ;({ ctx, enabled } = saved)
   }
 }

@@ -5,7 +5,7 @@ import { createCourtMap } from './courtMap'
 import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
-import { armAudio as startAudio, setAudio, sfx, startMusic, duckMusic, skipSong, type Element as Elem } from './audio'
+import { armAudio as startAudio, setAudio, sfx, startMusic, duckMusic, skipSong, loadSamples, type Element as Elem } from './audio'
 const displayFace = new FontFace('Barlow Condensed', 'url(' + displayFont + ')', {
   weight: '800',
   style: 'italic',
@@ -189,6 +189,7 @@ function saveSettings() {
 function armAudio() {
   setAudio(settings.sound, settings.music)
   startAudio()
+  void loadSamples()
   startMusic((title) => ($('#now-playing').textContent = title))
 }
 // Any first click or key in the lobby starts the soundtrack.
@@ -427,6 +428,9 @@ $('#continue').onclick = resume
 $('#again').onclick = enter
 $('#restart').onclick = () => tutorial ? startTutorial() : enter()
 $('#back').onclick = toLobby
+$('#menu-btn').onclick = () => {
+  if (state === 'live') showPanel('paused')
+}
 function look(dx: number, dy: number) {
   match.me.yaw -= dx * 0.0023 * settings.sens
   match.me.pitch = Math.max(-1.2, Math.min(1.2, match.me.pitch - dy * 0.0021 * settings.sens))
@@ -580,9 +584,10 @@ function handleEvents() {
       sfx.land(0, 0.7)
     } else if (own && e.type === 'spawn' && match.time > 1) {
       sfx.respawn()
-    } else if (e.type === 'guard' && own) {
-      notice(styles[selection].guard, 0.62)
-      sfx.guard()
+    } else if (e.type === 'guard' && (own || (near && e.who === 2))) {
+      if (own) notice(styles[selection].guard, 0.62)
+      if (e.who === 2) sfx.wall(own ? 0 : pan, own ? 1 : 0.7 * level)
+      else sfx.guard()
     }
   }
   match.events.length = 0

@@ -149,6 +149,14 @@
 
       /* HUD */
       #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+      .hud-menu {
+        position: absolute; top: 14px; left: 14px; pointer-events: auto; display: flex; align-items: center; gap: 8px;
+        padding: 8px 12px; border-radius: 12px; background: #151724e6; box-shadow: 4px 4px 0 #0007;
+        font: italic 800 20px/1 var(--heading); text-transform: uppercase; color: var(--paper, #f4f1e8);
+      }
+      .hud-menu svg { width: 22px; height: 22px; }
+      .hud-menu kbd { font-size: 12px; }
+      .hud-menu:hover { background: #2f3449; }
       .matchbar {
         position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
         display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 14px;
@@ -333,6 +341,7 @@
         <small>Press Esc to pause</small>
       </div>
       <div id="cheer" hidden></div>
+      <button id="menu-btn" class="hud-menu" aria-label="Pause and menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu<kbd>Esc</kbd></button>
       <div class="matchbar">
         <span class="score" title="Your knockouts"><svg class="solid" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.4 4.6 1.7 7.3L12 17.6l-6.3 3.9 1.7-7.3L2 9.6 9 9z"/></svg><span id="myscore">0</span><small>/ 8</small></span>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><b id="timer">3:00</b></span>
@@ -372,7 +381,7 @@
           <button class="primary" id="continue">Resume</button>
           <button class="primary" id="again">Play again</button>
           <button class="secondary" id="restart" hidden>Restart</button>
-          <button class="secondary" id="back">Pick fighter</button>
+          <button class="secondary" id="back">Main menu</button>
         </div>
         <div id="help">
           <div class="controls" id="controls-main"></div>

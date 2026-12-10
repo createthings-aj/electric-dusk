@@ -2,3 +2,4 @@ node_modules/
 dist/
 Play.html
 .DS_Store
+music/*/

@@ -28,39 +28,7 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 - **Load:** the art data moved out of the script into binary files (`src/art/breaker/*.bin`). The site build writes them as content-hashed files under `assets/` that download in parallel, while `Play.html` still embeds everything. The Water wave is repacked losslessly (`waveData.ts`, byte-identical after decoding): 5.7 MB down to 2.9 MB. The script went from 12.6 MB to 1.16 MB (360 KB gzipped). Total download is about 7.1 MB, down from 8.7 MB. In local tests, time to Play was 4.6 s → 3.7 s on software-rendered Chromium and 2.4 s → 0.7 s on WebKit.
 - **Audio:** `src/audio.ts` synthesizes everything live with Web Audio, so there are no files and no licences. It has sound effects for each element (attack, super windup and release, Surge, power moves), movement, hits, hurt, block, counter, KO, being knocked out, respawn, pickups, Surge ready, UI clicks, fighter picks, match start, and win or lose. It also plays three original funk tracks that cycle in order: Riot Strut (124 BPM), Neon Hustle (130) and Turbo Groove (138). Music starts on the first click or key, ducks under menus, and has its own setting with the song name and a Next song button. `renderOffline()` renders songs or effects for previews.
 
-## Start here
-
-Use the GitHub repository's `main` branch as the source of truth. The public game runs locally in a desktop WebGL 2 browser with a keyboard and mouse. Fighter select leads straight into Transit Court, a 46 × 58 m arena with three bots. A fresh checkout works independently of the original development account. A contributor needs repository write access to publish updates.
-
-With Node.js 22, clone the repository, then run:
-
-```sh
-npm ci
-npm test
-npm run build -- dist
-python3 -m http.server 8080 --directory dist
-```
-
-Visit `http://localhost:8080/`. The build also produces a self-contained `Play.html`. A push to `main` runs the tests and deploys `dist/` to GitHub Pages.
-
-## Current design
-
-The owner liked the final cel-shaded roster in the full seed-30 match. Keep the distinct masks, hair, outfits, Earth's narrower face, weighted necks, and original T-pose bind rigs. The signature effects are Air's Spiral Palm, Water's breaking Tidal Sweep, Earth's Fault Stomp, and Fire's Cinder Punch. The arena's wider routes, escape behavior, wall ride, banked ice turn, wall ramp, and wall kick are established gameplay.
-
-The latest feedback concerned a crowded pause menu and delayed attacks. Left-click or K now starts the quick elemental attack on the next simulation tick when available. Holding repeats it. Right-click or J triggers the signature. A ready player signature starts just before the authored release frame, with 45 ms of startup sampled at 90 Hz. Opponents keep the authored windup so players can see and counter them. The animation, effects, and collision still advance on the same cast clock. A 150 ms tap buffer covers presses just before attacks become available. Earth needs ground contact for its quick attack, its signature and its Surge.
-
-Fighter select offers **Practice as [element]** for all four elements. This opens a rival-free, untimed practice session in the real arena with six prompted steps: move, sprint and jump, use the fighter's E ability, quick attack, signature, and guard. The E prompt explains Air's ride, Water's ice lane, Earth's vault, or Fire's dash and how each connects to walls and corners. Earth's quick attack prompt asks the player to land after vaulting. A completion panel can start a match or return to fighter select. Practice uses the same controls and physics as the match.
-
-Pause puts Resume first, then Restart and Pick fighter; More moves and Settings expand independently, and More moves shows a tip for the selected fighter. Health, energy, Surge and every ability's cooldown stay visible during play as icon slots. The next useful playtest is a first-time player learning each element and then entering a match. The owner's hands-on assessment of this tutorial and control pass is pending.
-
-## Where to work
-
-| Concern | Files |
-| --- | --- |
-| Mouse/keyboard input, pause, settings and HUD | `src/game.ts`, `src/shell.html`, `src/icons.ts` |
-| Attack timing, movement, bot decisions and hit detection | `src/tuning.ts`, `src/sim.ts`, `src/techniques.ts` |
-| Masks, hair, skins and animation | `src/celHeads.ts`, `src/celRoster.ts`, `src/celWater.ts`, `src/artists.ts` |
-| Map layout and navigation | `src/district.ts`, `src/level.ts`, `src/navigation.ts` |
-| Startup, tests and publishing | `src/startup.ts`, `tests/match.ts`, `build.cjs`, `.github/workflows/pages.yml` |
-
-The simulation suite includes per-fighter checks for next-tick quick attacks and signature release within 60 ms. For browser QA, use Chromium and Safari/WebKit. Test a brief mouse click, a held primary, both keyboard alternatives, pause/resume, a short viewport, and the WebGL-disabled message. Firefox was excluded at the owner's request.
+**Intense audio pass and menu button (owner-requested, December 9 evening):**
+- **Songs:** the three tracks are now written note by note with the MIT [music-skill](https://github.com/owoevan-dev/music-skill) (v0.14.0, cloned to `~/Developer/music-skill`, setup in `~/.music-skill/`). They play on CC0 Big Rusty Drums, the CC0 Bass YR picked bass, Surge XT horns, keys, slap and lead, with a sidechained sub. Each is a 40-bar seamless loop: drop → groove → hook → break → hook an octave up with horns → outro fill. Riot Strut runs at 128 BPM in E, Neon Hustle at 132 BPM in G with four on the floor, and Turbo Groove at 138 BPM in B♭. They are mastered to −12 LUFS and stream from `src/sound/music/*.mp3` (about 1.2 MB each), playing in order. Source: `music/funk.py`, rebuilt with `MUSIC_SKILL_SCRIPTS=… MUSIC_SKILL_CONFIG=~/.music-skill/local-config.studio.json ~/.music-skill/.venv/bin/python music/funk.py`, then `studio.py render music/<song>/song.json --output <dir>`. Encode `loop.wav` to 128 kbps MP3.
+- **Element sounds:** 13 sounds in `src/sound/sfx/`, cut and layered from CC0 Freesound recordings (credits in `src/sound/CREDITS.md`). Each element has an attack, a dash and a super, plus Earth's wall. They load after the first click or key; the synth versions play until they arrive. Supers and Surge add a synth sub-bass hit. The owner's `PJSAM.ISO` is Pajama Sam (copyrighted) and was not used; nor were the unlicensed local foley packs.
+- **Menu:** a **Menu (Esc)** button at the top left of the HUD opens Pause. The pause and result screens' exit button is now **Main menu**.
