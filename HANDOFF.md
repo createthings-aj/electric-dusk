@@ -210,3 +210,9 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Draw calls +3. Checks: npm test 74 pass, golden replay unchanged, poses within 1 mm (Chromium and WebKit), sim files untouched, allocation unchanged (20.1 MB/s), frame times in the usual range, no console errors.
 - Not done from 2.4: ambient motes per arena (no per-arena look file exists yet). Next in the plan: 2.8 render-side garbage, then Milestone 3.
 
+## New Air and Water heads from the Profile Studio (2026-12-10, owner supplied, deployed)
+- The owner tuned both heads in the Profile Studio (~/Documents/Codex/2026-12-09/giv/work/rift-heads) and exported rift-riot-head-proportions.json (format v2; copy in docs/audit/evidence/heads-2026-12-10/).
+- src/headProportions.ts is the studio's module (same linear offsets) plus approvedShapes with the owner's values. celHeads.ts gains the studio's region markers; celSculpt.ts gains markHeadRegion and shapeHead, which reshape the head before finish(), so panel normals and outlines follow the new shape.
+- To retune: open the studio, load the JSON, adjust, export, and replace approvedShapes in src/headProportions.ts.
+- Checks: npm test 74 pass, poses unchanged, no console errors.
+

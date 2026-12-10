@@ -1,3 +1,4 @@
+import {approvedShapes} from './headProportions'
 import * as T from 'three'
 import { celSculpt } from './celSculpt'
 import { surface } from './waterTailoring'
@@ -65,6 +66,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     g.setIndex(indices);add(g,color)
   }
   // The same continuous skin spans chest, cervical joint, and jaw throughout a strike.
+  sculpt.markHeadRegion('neck')
   const width=earth?2.24:1.59
   bindNeck(h-8.7,h-5.0,h-1.95)
   loft([[h-9.1,0,-.32,width*2.57,width*1.94],[h-7.65,0,-.27,width*2.36,width*1.67],
@@ -76,6 +78,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     loft([[h-8.4,0,-.26,5.9,4.52],[h-7.1,0,-.26,5.25,3.82],[h-6.24,0,-.25,4.13,3.06]],'#443c46',{open:true})
   }
   bind('Head')
+  sculpt.markHeadRegion('face')
   // Continuous cranial volume. The lower face comes forward at the chin and
   // recedes under the cheekbone; the brow and nose are part of the same surface.
   const jaw=earth?1.07:fire?.87:water?.85:1.02
@@ -217,9 +220,11 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
         return face(t*lipWidth,lipLine(t)+lift*v,.11+.10*w*Math.sin(Math.PI*v))
       },!lower),col)
     }
+    sculpt.markHeadRegion('lips')
     lips(false,water?'#864e3e':'#b77c56')
     lips(true,water?'#c37b57':'#d09465')
     add(surface(14,2,(u,v)=>{const t=2*u-1;return face(t*lipWidth,lipLine(t)+(v-.5)*.082*(1-t*t),.15)},true),'#50332d')
+    sculpt.markHeadRegion('lipEnd')
     for(const s of [-1,1]){
       add(surface(7,2,(u,v)=>face(s*(.15+.34*u),-.91+.085*u+(v-.5)*.11*Math.sin(u*Math.PI),.045),s>0),'#664334')
     }
@@ -242,6 +247,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       }
     }
   }
+  sculpt.markHeadRegion('hair')
   // Close-fitting, continuous cap with a shaped hairline instead of a separate ball on the forehead.
   function cap(u:number,v:number,gap=0):P{
     const a=(u-.5)*Math.PI*2,front=Math.max(0,Math.cos(a)),side=Math.abs(Math.sin(a))
@@ -348,6 +354,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
 
     // Each tuft starts under the cuff and opens into a folded blade.
     // Leave a gap at the ears between the temple locks and the nape.
+    sculpt.markHeadRegion('spikes')
     const tufts=[
       // Angle, root half-width, middle drop, outward flare, sweep, tip lift.
       [.82,.37,1.34,.38,-.13,.08], [1.10,.58,1.47,1.17,-.16,.36],
@@ -388,6 +395,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     }
     add(surface(24,10,skull,true),'#1c3141')
     for(const side of [-1,1]){
+      sculpt.markHeadRegion(side<0?'highBun':'lowBun')
       const high=side<0
       const cx=side*(high?4.54:4.18),cy=high?4.32:-.32,cz=high?-1.20:-1.07
       const ry=high?2.91:2.23
@@ -426,6 +434,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
           return bun(start+.22*v+.042*crest+.095*u*crest,.03+.94*v,.055)
         },true),k===1?'#172c3b':'#203543')
       }
+      sculpt.markHeadRegion(side<0?'highBunEnd':'lowBunEnd')
       // A narrow tail sits behind the exposed ear and tapers toward the neck.
       if(high)lock([[-2.97,1.30,-.56,-2.38,1.51,-.83,.07],[-3.01,-1.33,-1.17,-2.36,-1.23,-1.23,.12],
         [-3.37,-3.49,-1.45,-2.70,-3.28,-1.50,.04]],'#1d3544')
@@ -495,6 +504,9 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       pipe([[-2.49,y+.045,2.02],[-2.04,y-.045,2.41],[-1.56,y-.15,2.69]],.09,'#ed374b')
     }
   }
+  sculpt.markHeadRegion('end')
+  // Owner-tuned proportions for Air and Water from the Profile Studio.
+  if(air||water)sculpt.shapeHead(h-.45,approvedShapes[air?'Air':'Water'],air)
   headgear(sculpt,i,h)
   setWarp(null)
 }

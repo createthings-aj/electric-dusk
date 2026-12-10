@@ -1,3 +1,4 @@
+import {offset as headOffset,type Shape} from './headProportions'
 import * as T from 'three'
 
 /** Moves a dark cloth colour onto another hue (keeps its lightness), so one garment can change colour family. */
@@ -24,6 +25,17 @@ const INK_PX=1.7
 export type Pattern=0|1|2|3|4
 export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   const positions:number[]=[], normals:number[]=[], colors:number[]=[],indices:number[]=[],joints:number[]=[],weights:number[]=[],patterns:number[]=[]
+  const headRegions:Record<string,number>={}
+  const markHeadRegion=(name:string)=>{headRegions[name]=positions.length/3}
+  /** Reshapes the finished head with Profile Studio proportions (zero is the approved head). Head centre in design units. */
+  const shapeHead=(centre:number,shape:Shape,air:boolean)=>{
+    const r=headRegions
+    for(let i=r.face;i<r.end;i++){
+      const hairPart=air?Number(i>=r.spikes):i>=r.highBun&&i<r.highBunEnd?2:i>=r.lowBun&&i<r.lowBunEnd?3:0
+      const j=i*3,d=headOffset(positions[j]/.035,positions[j+1]/.035-centre,positions[j+2]/.035,i<r.hair,i>=r.lips&&i<r.lipEnd,hairPart,shape)
+      for(let a=0;a<3;a++)positions[j+a]+=d[a]*.035
+    }
+  }
   let pattern=[0,0,0,0]
   /** Everything added after this carries a graphic pattern in `color` (0 switches it off). */
   const setPattern=(type:Pattern,color='#000')=>{const c=new T.Color(color);pattern=[c.r,c.g,c.b,type]}
@@ -219,5 +231,5 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   const shell=new T.SkinnedMesh(geometry,outline);shell.bind(skeleton,suit.bindMatrix);shell.frustumCulled=false;suit.parent!.add(shell)
   return {geometry,material,shell}
   }
-  return {add,bind,bindNeck,ell,loft,box,pipe,finish,setPattern,setZone,setWarp,setHang}
+  return {add,bind,bindNeck,ell,loft,box,pipe,finish,setPattern,setZone,setWarp,setHang,markHeadRegion,shapeHead}
 }
