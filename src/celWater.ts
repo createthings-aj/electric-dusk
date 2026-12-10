@@ -1,21 +1,24 @@
 import { maskedHead, maskPalette } from './celHeads'
 import * as T from 'three'
-import { celSculpt } from './celSculpt'
+import { celSculpt, retint, ring } from './celSculpt'
 import { waterFace, waterTrousers, waterVisor } from './waterTailoring'
 
 // Measurements are in the design rig's bind-space units, 35 mm per unit.
 export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=false) {
-  const sculpt=celSculpt(suit,refined),{add,bind,ell,box,pipe,loft,finish}=sculpt
+  const sculpt=celSculpt(suit,refined),{add,bind,ell,box,pipe,loft,finish,setPattern,setZone,setWarp}=sculpt
   const ink='#211e32', cloth='#373246', fold='#554a60', light='#827385', sole='#fff1db', white='#ffefdc'
   const aqua='#0bb9bf', bright='#45e9df', deep='#08727e', skin='#bf8055', lip='#894843', hair='#282331'
   const head=48.25
+  // Deep-sea trousers set Water apart from the others' dark purple-greys.
+  const sea=(c:string)=>retint(c,203,.3)
   bind('Hips')
-  loft([[22.9,0,0,4.6,3.3],[24,0,0,5.8,3.75],[26.5,0,0,5.65,3.65],[27.5,0,0,4.9,3.1]],cloth)
+  loft([[22.9,0,0,4.6,3.3],[24,0,0,5.8,3.75],[26.5,0,0,5.65,3.65],[27.5,0,0,4.9,3.1]],sea(cloth))
+  pipe(ring(0,26.2,0,5.78,3.78,22),.16,aqua)
   loft([[26,0,0,5.73,3.72],[27.5,0,0,5.25,3.47]],ink)
   box([0,26.75,3.66],[1.38,1.02,.25],light);box([0,26.75,3.82],[.72,.5,.12],ink)
   for(const x of [-3.7,3.7]){box([x,26.64,2.91],[.70,1.70,.28],fold,[0,x*.09,0]);ell([x,27.12,3.11],[.20,.20,.12],sole)}
   bind('Spine')
-  loft([[26.9,0,0,4.8,2.98],[28.9,0,0,3.82,2.75],[30.8,0,0,3.62,2.81],[34.8,0,0,4.27,3.18],[36,0,0,4.56,3.06]],skin)
+  loft([[26.9,0,0,4.45,2.85],[28.9,0,0,3.3,2.5],[30.8,0,0,3.15,2.55],[34.8,0,0,3.9,2.95],[36,0,0,4.3,2.95]],skin)
   pipe([[.28,30,.0+2.85],[.1,29.65,2.82],[.23,29.4,2.84]],.09,lip)
   bind('Chest')
   loft([[34.25,0,0,4.12,3.19],[34.8,0,0,4.38,3.31],[36.6,0,.1,5.23,3.67],[39.4,0,.07,5.63,3.66],[41.2,0,0,5.15,3.05],[42.1,0,0,3.48,2.75]],cloth)
@@ -80,7 +83,9 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
   }
   for(const s of [-1,1]){
     const side=s===1?'L':'R',x=s*5.23,armY=40.6
-    if (refined) waterTrousers(s,add,pipe,bind)
+    setPattern(2,'#35d6cf')
+    setWarp(v=>{if(v.y<18){const t=(18-v.y)/18,k=1+.62*t*t;v.x=x+(v.x-x)*k;v.z*=k}if(v.y<6)v.y=Math.max(.45,v.y-.32*v.z*(6-v.y)/6)})
+    if (refined) waterTrousers(s,(g:T.BufferGeometry,c:string,...r:unknown[])=>add(g,sea(c),...r),(p:number[][],r:number,c:string)=>pipe(p,r,sea(c)),bind)
     else {
     bind('Thigh_'+side)
     loft([[13.9,x,.16,4.39,4.10,1],[15.9,x+s*.19,.15,4.78,4.28,.6],[20,x+s*.32,0,4.61,4.11,.1],[23.8,x-s*.27,0,4.34,3.98,-.4],[25.55,x-s*.7,0,3.66,3.53,-.7]],cloth,{fold:.085})
@@ -93,34 +98,43 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
     loft([[4.05,x,0,1.68,1.62],[5.78,x,0,2.1,2.05],[6.22,x,0,2.03,2.16]],ink)
     pipe([[x+s*3.43,10.6,2.14],[x+s*2.75,9.2,2.81],[x+s*1.51,8.37,3.39]],.14,fold)
     }
+    setPattern(0)
+    setWarp(null)
     bind('Foot_'+side)
+    setZone({at:[x,0,1.2],scale:[1.5,1.65,1.42]})
     loft([[.12,x,1.05,2.19,4.19],[.56,x,1.26,2.47,4.55],[1.05,x,1.32,2.46,4.58]],ink)
     loft([[.64,x,1.35,2.49,4.53],[1.4,x,1.39,2.43,4.55],[1.69,x,1.40,2.32,4.39]],sole)
     loft([[1.47,x,1.28,2.31,4.37],[2.25,x,1.32,2.21,4.13],[2.84,x,.75,2.08,3.7],[3.78,x,-.42,1.95,2.67],[4.82,x,-.66,1.86,2.05]],aqua)
     ell([x,2.05,3.94],[1.75,.57,1.55],white);ell([x,3.46,1.32],[1.33,1.31,1.89],ink,[-.32,0,0])
     for(let j=0;j<3;j++)pipe([[x-1.16,4.42-j*.43,1.1+j*.63],[x,4.55-j*.43,1.28+j*.63],[x+1.16,4.42-j*.43,1.45+j*.63]],.16,white)
     for(const h of [-1,1])pipe([[x+h*1.98,2.05,3.10],[x+h*2.09,2.71,1.5],[x+h*1.88,3.87,-.29]],.20,white)
+    setZone(null)
     bind('UpperArm_'+side)
     loft([[4.22,armY,0,2.4,2.66],[5.54,armY-.11,0,2.81,2.75],[7.39,armY-.2,0,2.67,2.61],[10.1,armY-.44,0,2.60,2.62],[12.92,armY-.42,0,2.68,2.62]],aqua,{arm:s,fold:.052})
     loft([[4.35,armY,0,2.51,2.69],[5.46,armY-.1,0,2.89,2.85],[6.06,armY-.09,0,2.82,2.85]],cloth,{arm:s})
     loft([[6.05,armY-.09,0,2.86,2.88],[7.10,armY-.15,0,2.82,2.79]],white,{arm:s})
     bind('Forearm_'+side)
     const sleeve=(a)=>{let t=(a-12.7)/6.95;return [a,armY-.48-2.13*t,0,2.73+t*2.16,2.68+t*.91,t*.55]}
+    // Bell sleeves opened right up.
+    setWarp(v=>{const t=Math.min(1,Math.max(0,(Math.abs(v.x)-13)/6.8));v.y=armY+(v.y-armY)*(1+.6*t);v.z*=1+.6*t})
     loft([12.45,13.5,15.35,17.4,19.59,19.78].map(sleeve),aqua,{arm:s,fold:.067,open:true})
     for(const [a,b] of [[15.91,16.58],[17.4,18.15]])loft([a,b].map(v=>{let row=sleeve(v);row[3]+=.065;row[4]+=.065;return row}),white,{arm:s,fold:.067})
     const cuff=sleeve(19.78)
     const inner=[...cuff];inner[0]=19.65;inner[3]*=.94;inner[4]*=.94
     const cone=[...inner];cone[0]=15.2;cone[1]=armY-.6;cone[3]=1.78;cone[4]=1.7
     loft([cuff,inner,cone],deep,{arm:s,fold:.067,open:true})
+    setWarp(null)
     ell([s*18.1,armY,0],[2.4,.83,1.06],skin)
     for(const u of [-1,1])pipe([[s*13.1,armY-.15,2.56*u],[s*14.6,armY-.78,2.75*u],[s*15.45,armY-1.63,2.86*u]],.12,deep)
     bind('Hand_'+side)
+    setZone({at:[s*19.6,armY,0],scale:[1.45,1.45,1.45]})
     ell([s*21.0,armY,0],[1.78,.65,1.46],skin)
     for(let j=0;j<5;j++){const thumb=j===4,z=thumb?1.48:1.42-j*.94,x0=thumb?20.43:22.17,L=[2.65,2.91,2.50,1.97,1.95][j]
       bind(['Index','Middle','Ring','Little','Thumb'][j]+'_'+side)
       const end=[s*(x0+L),armY-.29,z+(thumb?1.55:(1.3-j)*.29)]
       pipe([[s*x0,armY,z],[s*(x0+L*.55),armY-.06,z+(thumb?1.0:0)],end],thumb?.38:.34,skin);ell(end,[.34,.32,.33],skin)
     }
+    setZone(null)
   }
   return masked?maskPalette(finish(),1):finish()
 }

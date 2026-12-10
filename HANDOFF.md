@@ -98,3 +98,13 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 - **Sim changes:** `humans`/`inputs`/`isHuman()` replace the six player-only checks. Player -1 (server) gives the map start to a random seat. Navigation grids are cached per map.
 - **Tests:** `npm test` has 73 checks, including a snapshot reload test on all four maps. Browser checks (Chromium host plus WebKit guest, against `wrangler dev`) cover: start, separate elements, movement seen by the other player, positions agreeing, the clock running while paused, leaving becoming a bot, a full match to the results with matching boards, and back to the room for a second fight.
 - **Test hook:** `?nettest` exposes `window.riftNet()`.
+
+## Character restyle (December 9, late night)
+
+Original stylized look for all four fighters, worked from the owner's reference images and `docs/art/style-brief.md` (no outside game assets used). Moves, rigs, hitboxes and signatures are unchanged.
+
+- `src/celSculpt.ts`: harder facets (`FACET` .2, 6-sided minimum lofts, low-poly spheres and tubes), shader patterns (`setPattern`: wind, ripple, strata, flames), `setZone` (oversized fists and shoes, ~1.5x) and `setWarp` (reshapes whole garments without touching the skeleton).
+- `src/celRoster.ts` / `src/celWater.ts`: slimmer waists and midriffs, flared and raked trouser hems, oversized tops per fighter (Air wide shell and puffed sleeves, Water opened bell sleeves, Earth hunched puffer, Fire boxy cropped racer with a popped collar).
+- `src/celHeads.ts`: heads ~10% smaller with a blended neck; headgear moved here (Air goggles, Water raked band with fin, Earth slab headphones with boom mic, Fire ember headband with tails); flame crest ponytail for Fire, swept locks for Air, cuffed buns for Water.
+- Eyes: `EYES` table holds the 10 reviewed styles (`docs/art/eye-options.png`); the game uses `EYE=4`, "Element glow", enlarged (solid element-coloured iris, highlight, liner wing). A rounder variant was tried and rejected.
+- Renders: `docs/art/roster-stylized-v4.png`, `heads-stylized.png`, `eyes-glow.png`.

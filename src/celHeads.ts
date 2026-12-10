@@ -8,14 +8,34 @@ const shirts=['#e5dcdc','#342d40','#35303b','#ad343e']
 const hairColors=['#2c252e','#292333','#29262f','#30232f']
 const gauss=(x:number,r:number)=>Math.exp(-x*x/(r*r))
 const mix=T.MathUtils.lerp
+type EyeStyle={name:string,open:number,low:number,tilt:number,iris:number,irisV:number,pupil:number,glow?:boolean,shine?:boolean,liner:number,under:number,wing:number,lift:number,brow:number,browA:number,accent?:boolean,wide?:number,round?:number}
+const base:EyeStyle={name:'Current',open:1,low:1,tilt:0,iris:.18,irisV:.96,pupil:.085,liner:.2,under:0,wing:.2,lift:.3,brow:1,browA:0}
+/** Eye styles tried in review (docs/art/eye-options.png). The game uses Element glow. */
+export const EYES:EyeStyle[]=[
+  base,
+  {...base,name:'Cat-eye',open:.85,low:.7,tilt:.22,iris:.17,pupil:.07,liner:.26,wing:.42,lift:.5},
+  {...base,name:'Big and bright',open:1.45,low:1.4,iris:.24,pupil:.11,shine:true,wing:.12,brow:.9},
+  {...base,name:'Narrow and focused',open:.55,low:.6,tilt:.06,iris:.2,pupil:.09,liner:.3,under:.08,wing:.25,brow:1.3,browA:.18},
+  {...base,name:'Element glow',open:1.5,low:1.45,iris:.27,pupil:0,glow:true,shine:true,liner:.24,wing:.28},
+  {...base,name:'Heavy-lidded',open:.6,low:1.1,tilt:-.04,iris:.2,pupil:.09,liner:.34,wing:.15,brow:1.1,browA:-.05},
+  {...base,name:'Graphic ringed',open:1.1,low:1.1,iris:.19,pupil:.09,liner:.26,under:.12,wing:.3},
+  {...base,name:'Pinpoint intense',open:1.25,low:1.3,iris:.11,pupil:.045,brow:1.2,browA:.22},
+  {...base,name:'Fierce slant',open:.8,low:.8,tilt:.3,liner:.28,wing:.38,lift:.55,brow:1.4,browA:.3},
+  {...base,name:'Graffiti accent',liner:.24,under:.07,accent:true,wing:.4,lift:.4},
+]
+const EYE=4
 type P=[number,number,number]
 
 // Measurements below are in the original T-pose head coordinates, 35 mm per unit.
 export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
-  const {bind,bindNeck,add,ell,pipe,loft,box}=sculpt
+  const {bind,bindNeck,add,ell,pipe,loft,box,setWarp}=sculpt
   const air=i===0,water=i===1,earth=i===2,fire=i===3
   const h=[50.25,48.25,49.25,47.75][i]-(earth?1.17:air?.52:.36)
   const sx=[.95,.98,1.01,.95][i],sy=earth?.98:1.04
+  // Heads sit about 10% smaller than life so the oversized clothes dominate the silhouette.
+  // The neck blends from full size into the smaller head, so nothing opens up at the collar.
+  const pivot=h-4.5
+  setWarp(v=>{if(v.y<=pivot)return;const t=Math.min(1,(v.y-pivot)/2),k=1-.1*t*t*(3-2*t);v.x*=k;v.z*=k;v.y=pivot+(v.y-pivot)*k})
   const skin=tones[i],hair=hairColors[i],ink='#332b38'
   // The same continuous skin spans chest, cervical joint, and jaw throughout a strike.
   const width=earth?2.24:1.59, underJaw=earth?2.00:width
@@ -65,27 +85,35 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     if(water){const x=s*3.06*sx;pipe([[x,h-.64,.27],[x+s*.10,h-1.72,.32],[x,h-1.84,-.52],[x,h-.67,-.53]],.125,'#eee6dd')}
   }
     for(const s of [-1,1]){
-      const inner=earth?.35:.40,len=earth?1.67:1.73
-      const mid=(u:number)=>.45+.13*u+(fire?.10:water?.07:earth?-.035:0)*u
-      const height=(u:number)=>Math.sin(Math.PI*u)**.76
-      const top=(u:number)=>mid(u)+(earth?.16:air?.19:.23)*height(u)
-      const bottom=(u:number)=>mid(u)-(earth?.13:.16)*height(u)
+      const E=EYES[EYE]??EYES[0],full=earth?1.67:1.73,len=full*(E.wide??1),inner=(earth?.35:.40)+(full-len)/2
+      const glow=['#8fd2ff','#2fe0d4','#ffb21c','#ff6a2a'][i]
+      const mid=(u:number)=>.45+.13*u+(fire?.10:water?.07:earth?-.035:0)*u+E.tilt*u
+      const height=(u:number)=>Math.sin(Math.PI*u)**(E.round??.76)
+      const top=(u:number)=>mid(u)+E.open*(earth?.27:air?.33:.36)*height(u)
+      const bottom=(u:number)=>mid(u)-E.low*(earth?.15:.18)*height(u)
       // Iris and pupil are clipped in the same curved almond, avoiding protruding eyeballs.
       const eye=(u:number,v:number,gap:number)=>face(s*(inner+len*u),mix(bottom(u),top(u),v),gap)
       add(surface(30,7,(u,v)=>eye(u,v,.063),s>0),'#ece1d3')
-      const eyePatch=(center:number,half:number,col:string,gap:number)=>{
+      const eyePatch=(center:number,half:number,col:string,gap:number,vc=.5,vs=.96)=>{
         add(surface(20,6,(u,v)=>{
           const a=(u-.5)*2, at=center+half*a
           const rad=Math.sqrt(Math.max(0,1-a*a))
-          return eye(at,.50+(v-.5)*rad*.96,gap)
+          return eye(at,vc+(v-.5)*rad*vs,gap)
         },s>0),col)
       }
-      eyePatch(.45,.149,iris[i],.088);eyePatch(.45,.070,'#302a34',.104)
+      eyePatch(.45,E.iris,E.glow?glow:iris[i],.088,.5,E.irisV)
+      if(E.pupil)eyePatch(.45,E.pupil,'#241f2a',.104,.5,E.irisV*.9)
+      if(E.shine)eyePatch(.40,.04,'#ffffff',.116,.7,.28)
       const strip=(fn:(u:number)=>number,w:number,col:string,gap:number)=>{
         add(surface(32,3,(u,v)=>face(s*(inner+len*u),fn(u)+(v-.5)*w*height(u),gap),s>0),col)
       }
-      strip(top,.084+.023*Number(fire),ink,.124)
-      strip(u=>top(u)+(earth?.31:air?.36:.31)+.07*Math.sin(Math.PI*u)+(fire?.16:.04)*u,earth?.235:.165,hair,.084)
+      strip(top,E.liner+.04*Number(fire),ink,.124)
+      if(E.under)strip(bottom,E.under,E.accent?glow:ink,.124)
+      // A flicked liner wing past the outer corner: graphic, readable at distance.
+      const wing=(dy:number,col:string)=>add(surface(8,3,(u,v)=>face(s*(inner+len*(1+E.wing*u)),mid(1)+.06+dy+E.lift*u+(v-.5)*.2*(1-u),.124),s>0),col)
+      if(E.wing)wing(0,ink)
+      if(E.accent)wing(-.24,glow)
+      strip(u=>top(u)+(earth?.31:air?.36:.31)+.07*Math.sin(Math.PI*u)+(fire?.16:.04)*u+E.browA*(u-.5),(earth?.235:.165)*E.brow,hair,.084)
     }
     {
       // Different cuts preserve identity at gameplay distance: soft gaiter, folded
@@ -214,16 +242,17 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     for(let j=0;j<10;j++){
       const a=(j/10)*Math.PI*2+.43, x=Math.sin(a),z=Math.cos(a),k=j%3
       const root:P=[x*1.49,h+2.86+.24*z,z*1.36-.32]
-      const mid:P=[x*2.07+.20,h+3.93+.23*k,z*1.83-.79]
-      const end:P=[x*(2.66+.13*k)+.54,h+4.10+.33*k+.27*z,z*2.05-1.52]
+      const mid:P=[x*2.0+.20,h+4.3+.23*k,z*1.7-1.7]
+      const end:P=[x*(2.3+.13*k)+.54,h+5.0+.4*k+.27*z,z*1.6-4.1]
       ell(mid,[.67,.96,.71],j%4?hair:'#41333c',[.11,-.26,-.32*x])
-      pipe([root,mid,end],.51,hair);ell(end,[.51,.48,.51],hair)
+      pipe([root,mid,end],.6,hair);ell(end,[.42,.4,.42],j%3?hair:'#a9c4ea')
     }
   }else if(water){
     bind('Hair');ell([0,h+2.48,-3.23],[1.56,1.27,1.45],'#e9dfd4')
     for(let j=0;j<3;j++){
       bind(['Hair','Puff1','Puff2'][j]);const x=-j*.92,y=h+3.37-j*4.17,z=-5.92-j*2.22,r=3.19+j*.13
       ell([x,y,z],[r,r*1.04,r*.97],hair,[.08,.14,.20])
+      pipe(Array.from({length:9},(_,k)=>{const a=k/8*Math.PI*2;return [x+r*1.03*Math.cos(a),y-r*.55,z+r*1.0*Math.sin(a)] as P}),.3,'#0bb9bf')
       for(const a of [.15,1.9,3.65]){
         const pts:P[]=Array.from({length:7},(_,k)=>{const t=.42+k*.18,phi=a+.1*k;return [x+r*Math.sin(t)*Math.cos(phi),y+r*1.045*Math.cos(t),z+r*.97*Math.sin(t)*Math.sin(phi)]})
         pipe(pts,.09,'#4b4054')
@@ -234,15 +263,55 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
     ell([0,h+2.6,-2.92],[1.51,1.28,1.22],'#efe2d6')
     for(let j=0;j<7;j++){
       const a=j*2.399,x=Math.sin(a),y=Math.cos(a)
-      const curve=new T.CatmullRomCurve3([new T.Vector3(x*.52,h+2.74+y*.46,-3.34),new T.Vector3(x*1.9,h+3.94+y*1.13,-5.84),new T.Vector3(x*2.92,h+4.14+y*2.17,-8.83),new T.Vector3(x*4.18,h+3.34+y*3.05,-10.80-j%3)])
+      const curve=new T.CatmullRomCurve3([new T.Vector3(x*.52,h+2.74+y*.46,-3.34),new T.Vector3(x*1.5,h+4.9+y*.9,-4.9),new T.Vector3(x*2.2,h+6.6+y*1.5,-6.2),new T.Vector3(x*2.6,h+8.2+y*1.8,-7.4-j%3*.6)])
       const strand=(u:number,v:number,gap=0):P=>{
         const c=curve.getPoint(v),r=.05+(1-v)**.63*(.62+.61*Math.sin(Math.PI*v))
         const th=u*Math.PI*2
         return [c.x+(r+gap)*Math.cos(th),c.y+(r*.73+gap)*Math.sin(th),c.z]
       }
       add(surface(12,16,strand),hair)
-      if(j%2===0)add(surface(5,14,(u,v)=>strand(.12+.14*u,.32+.66*v,.035)), '#c83a48')
+      if(j%2===0)add(surface(5,14,(u,v)=>strand(.12+.14*u,.32+.66*v,.035)), j%4?'#ff7a2a':'#e23b3b')
     }
+  }
+  headgear(sculpt,i,h)
+  setWarp(null)
+}
+
+/** Each fighter's headgear, read from across the arena (docs/art/style-brief.md). Angular, oversized. */
+function headgear(sculpt:ReturnType<typeof celSculpt>,i:number,h:number){
+  const {bind,ell,pipe,box}=sculpt
+  const night='#2b2f40'
+  const loop=(y:number,z:number,rx:number,rz:number,r:number,col:string)=>pipe(Array.from({length:13},(_,k)=>{const a=k/12*Math.PI*2;return [rx*Math.cos(a),y,z+rz*Math.sin(a)] as P}),r,col)
+  bind('Head')
+  if(i===0){
+    // Flight goggles, big and tipped back on the brow.
+    loop(h+2.2,-.2,3.3,3.25,.34,night)
+    for(const s of [-1,1]){
+      ell([s*1.45,h+2.55,2.7],[1.6,1.22,.6],night,[-.35,0,0])
+      ell([s*1.45,h+2.6,2.98],[1.24,.92,.4],'#8fd8ff',[-.35,0,0])
+      box([s*1.0,h+2.95,3.2],[.55,.2,.1],'#ffffff',[-.35,0,s*.4])
+    }
+    box([0,h+2.5,3.05],[.7,.38,.4],'#b6b0bd',[-.35,0,0])
+  }else if(i===2){
+    // Studio headphones: slab cups, a thick band and a boom mic.
+    pipe([[-3.4,h+.4,0],[-3.25,h+3.1,-.1],[-1.8,h+4.6,-.2],[0,h+4.95,-.2],[1.8,h+4.6,-.2],[3.25,h+3.1,-.1],[3.4,h+.4,0]],.46,'#282436')
+    for(const s of [-1,1]){
+      box([s*3.35,h+.25,0],[1.3,3.2,3.0],'#f3aa22',[0,0,s*.06])
+      box([s*3.98,h+.25,0],[.3,2.2,2.0],'#282436',[0,0,s*.06])
+      box([s*4.15,h+.25,0],[.12,1.1,.9],'#ffe3a1',[0,0,s*.06])
+    }
+    pipe([[-3.6,h-.6,1.0],[-3.0,h-2.0,2.6],[-1.4,h-2.6,3.6]],.16,'#282436')
+    box([-1.15,h-2.65,3.75],[.7,.45,.45],'#f3aa22')
+  }else if(i===3){
+    // Ember headband with long tails snapping back in the wind.
+    loop(h+2.55,-.2,3.25,3.2,.34,'#ff8a3c')
+    box([0,h+2.65,3.0],[1.7,.9,.36],'#b6b0bd',[-.2,0,0])
+    box([0,h+2.65,3.17],[1.05,.4,.12],'#db3941',[-.2,0,0])
+    for(const s of [-1,1])pipe([[s*.5,h+2.5,-3.3],[s*1.5,h+2.2,-5.3],[s*2.2,h+2.7,-7.4],[s*3.4,h+2.0,-9.0]],.3,'#ff8a3c')
+  }else{
+    // Water: a raked aqua band, high at the brow and low at the nape, with a wave fin at the front.
+    pipe(Array.from({length:13},(_,k)=>{const a=k/12*Math.PI*2;return [3.3*Math.cos(a),h+2.1+.75*Math.sin(a),-.2+3.25*Math.sin(a)] as P}),.32,'#0bb9bf')
+    for(let k=0;k<3;k++)box([0,h+3.35+k*.55,2.75-k*.75],[.32,1.0-k*.15,1.1],k%2?'#45e9df':'#0bb9bf',[-.6-k*.25,0,0])
   }
 }
 
