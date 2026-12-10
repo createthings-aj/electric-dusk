@@ -143,11 +143,13 @@ def write(key):
 
     # Hardcore breaks: a four-bar chopped break (kicks, snares, ghost snares as (step, velocity)),
     # a drum-machine kick and clap layered under the kit, rolls into every section.
+    # Modelled on the feel of the classic 'Think' break (a pattern only, played on our own kit):
+    # kick on the One and pushed off-beats, hard 2 and 4, ghost snares around the backbeat.
     BREAK = [
-        ([0, 2, 10, 11], [(4, 124), (7, 58), (9, 62), (12, 122), (15, 60)]),
-        ([0, 2, 10, 11], [(4, 124), (7, 58), (9, 62), (12, 122), (15, 60)]),
-        ([0, 2, 10], [(4, 124), (7, 60), (9, 64), (14, 120)]),
-        ([2, 10], [(1, 70), (4, 124), (7, 62), (9, 66), (12, 116), (13, 84), (15, 110)]),
+        ([0, 6, 10], [(4, 124), (7, 56), (12, 122), (15, 58)]),
+        ([0, 3, 10], [(4, 124), (9, 60), (12, 122), (14, 64)]),
+        ([0, 6, 10], [(4, 124), (7, 56), (12, 122), (15, 58)]),
+        ([0, 3, 10, 11], [(4, 124), (9, 60), (12, 120), (13, 70), (15, 96)]),
     ]
 
     def breakbeat(bar, ident, in_sec, last, full, peak):
