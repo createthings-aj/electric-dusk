@@ -356,6 +356,35 @@ export const sfx = {
       hiss(o, 'highpass', 7000, 7000, t + 0.14, 0.25, 0.1)
     })
   },
+  /** Last Train Depot: the two-tone horn before the train. */
+  horn() {
+    play(0, 1, (o, t) => {
+      for (const [k, f] of [[0, 311], [0.55, 262], [1.1, 311], [1.65, 262]].entries())
+        for (const d of [1, 1.006]) osc(o, 'sawtooth', f[1] * d, f[1] * d, t + f[0], 0.42, 0.09, 0.03)
+    })
+  },
+  /** The train passing: a rumble and wheel clatter. */
+  trainPass() {
+    play(0, 1, (o, t) => {
+      hiss(o, 'lowpass', 900, 300, t, 1.6, 0.5, 0.7, 0.15)
+      thump(o, t, 70, 40, 1.4, 0.5)
+      for (let k = 0; k < 8; k++) osc(o, 'square', 140, 90, t + k * 0.19, 0.05, 0.08)
+    })
+  },
+  /** Monsoon Market: the tide rushing in. */
+  tide() {
+    play(0, 1, (o, t) => {
+      if (!sample('super', 1, o, t, 0.8, 0.8)) hiss(o, 'bandpass', 600, 1800, t, 1.4, 0.4, 0.7, 0.3)
+      hiss(o, 'lowpass', 400, 900, t + 0.2, 1.8, 0.3, 0.8, 0.4)
+    })
+  },
+  /** Broadcast Peak: Prime Time. */
+  primeTime() {
+    play(0, 1, (o, t) => {
+      ;[392, 523, 659, 784].forEach((f, i) => osc(o, 'square', f, f, t + i * 0.09, 0.16, 0.07))
+      osc(o, 'sawtooth', 1047, 1047, t + 0.38, 0.5, 0.06, 0.02)
+    })
+  },
   /** UI: buttons, fighter picks and menus. */
   click() {
     play(0, 1, (o, t) => osc(o, 'triangle', 900, 700, t, 0.04, 0.12, 0.001))

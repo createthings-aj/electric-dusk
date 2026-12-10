@@ -94,8 +94,13 @@
       #kit-tip { margin: 3px 0 0; color: #e7e9ee; }
       .config { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .config > span { font: italic 800 17px var(--heading); text-transform: uppercase; margin-right: 6px; }
-      .level { padding: 8px 15px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
-      .level[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+      .pickup-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+      .pickup-list li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
+      .pickup-list i { font-style: normal; color: var(--c); font-weight: 900; width: 18px; text-align: center; }
+      .pickup-list b { min-width: 86px; }
+      .arena-blurb { margin: -4px 0 4px; font-size: 14px; opacity: .8; min-height: 1.2em; }
+      .level, .arena { padding: 8px 15px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
+      .level[aria-pressed='true'], .arena[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
       .play-row { display: grid; gap: 10px; }
       #start { font-size: 30px; min-height: 64px; }
       #tutorial-start { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -322,6 +327,10 @@
           <button class="level" data-level="1">Normal</button>
           <button class="level" data-level="2">Hard</button>
         </div>
+        <div class="config" role="group" aria-label="Arena" id="arenas">
+          <span>Arena</span>
+        </div>
+        <p class="arena-blurb" id="arena-blurb"></p>
         <div class="play-row">
           <button class="primary" id="start" disabled>Loading…</button>
           <button class="secondary" id="tutorial-start" disabled>Practice as Air</button>
@@ -389,6 +398,14 @@
             <summary>More moves</summary>
             <p id="guide-kit"></p>
             <div class="controls" id="controls-more"></div>
+          </details>
+          <details id="pickups-guide">
+            <summary>Pickups</summary>
+            <ul class="pickup-list">
+              <li><i style="--c:#ff5d61">✚</i><b>Health</b> White medkit. Heals 35.</li>
+              <li><i style="--c:#39d5c3">▮</i><b>Energy</b> Mint battery. Refills 45 energy for power moves and shields.</li>
+              <li><i style="--c:#ffd23f">ϟ</i><b>Overdrive</b> Gold bolt under a beam of light. Rapid attacks for 7 s and a quarter of your Surge meter. Rarer: it returns after 22 s.</li>
+            </ul>
           </details>
           <details id="preferences">
             <summary>Settings</summary>

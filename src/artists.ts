@@ -7,6 +7,7 @@ import { defenceArt } from './defenceArt'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { scene, camera, renderer, updateTurbine } from './art/strike/court'
+import { showArena, updateArena } from './art/strike/arenas'
 import { effectsQuality, waveReady } from './art/breaker/elements'
 import { makeFX, renderRefraction } from './art/reach/elements'
 import fighter0 from './art/breaker/fighter-0.bin'
@@ -18,7 +19,8 @@ const files = [fighter0, fighter1, fighter2, fighter3]
 import { styles as S, rules, kits } from './tuning'
 import { createTechniqueArt } from './techniqueArt'
 import { Match, Fighter, facing } from './sim'
-import { supplies } from './level'
+import { supplies, map, signalWorks } from './level'
+import type { MapDef } from './maps/types'
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const mat = (color: string | number, opacity = 1) =>
   new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 })
@@ -159,37 +161,93 @@ export async function loadFighter(file: string, i: number) {
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
-const pickupModels = supplies.map((s) => {
+// Pickups read at a glance: a shape that says what it does, its colour, a floating name tag and a glowing pad.
+// Overdrive, the true power-up, also throws a beam of light that can be seen across the map.
+export const pickupInfo = {
+  health: { name: 'HEALTH', color: '#ff5d61', effect: '+35 health' },
+  energy: { name: 'ENERGY', color: '#39d5c3', effect: '+45 energy' },
+  charge: { name: 'OVERDRIVE', color: '#ffd23f', effect: 'Rapid attacks for 7 s and a quarter of your Surge meter' },
+} as const
+function tag(text: string, color: string) {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 128
+  const g = c.getContext('2d')!
+  g.fillStyle = '#202636e8'
+  g.beginPath()
+  g.roundRect(12, 18, 488, 92, 46)
+  g.fill()
+  g.lineWidth = 8
+  g.strokeStyle = color
+  g.stroke()
+  g.fillStyle = color
+  g.font = 'italic 900 64px Arial'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(text, 256, 66, 440)
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }))
+  sprite.scale.set(1.3, 0.325, 1)
+  return sprite
+}
+const bolt = new T.Shape()
+bolt.moveTo(0.06, 0.42); bolt.lineTo(-0.2, -0.02); bolt.lineTo(-0.02, -0.02); bolt.lineTo(-0.1, -0.42)
+bolt.lineTo(0.2, 0.06); bolt.lineTo(0.02, 0.06); bolt.closePath()
+const boltGeometry = new T.ExtrudeGeometry(bolt, { depth: 0.1, bevelEnabled: false }).translate(0, 0, -0.05)
+function buildPickups() { return supplies.map((s) => {
+  const info = pickupInfo[s.kind]
   const group = new T.Group()
   scene.add(group)
-  group.scale.setScalar(1.25)
-  group.position.set(s.x, s.y + 0.53, s.z)
-  const color = s.kind === 'charge' ? '#ffe26f' : s.kind === 'health' ? '#ff7771' : '#63efdc',
-    shell = mat(color),
-    plate = mesh(new T.CylinderGeometry(0.4, 0.46, 0.075, 8), mat('#333444'))
+  group.position.set(s.x, s.y + 0.6, s.z)
+  const shell = mat(info.color),
+    plate = mesh(new T.CylinderGeometry(0.5, 0.56, 0.08, 16), mat('#2a2d3e'))
   plate.position.set(s.x, s.y + 0.045, s.z)
+  const glow = mesh(new T.RingGeometry(0.36, 0.5, 24), mat(info.color, 0.85), plate)
+  glow.rotation.x = -Math.PI / 2
+  glow.position.y = 0.045
+  const spin = new T.Group()
+  group.add(spin)
   if (s.kind === 'health') {
-    for (const [w, h] of [
-      [0.43, 0.14],
-      [0.14, 0.43],
-    ])
-      mesh(new T.BoxGeometry(w, h, 0.145), shell, group)
-  } else if (s.kind === 'charge') {
-    for (const y of [-0.18, 0.18]) {
-      const coil = mesh(new T.TorusGeometry(0.31, 0.057, 4, 8), shell, group)
-      coil.rotation.x = Math.PI / 2
-      coil.position.y = y
-    }
-    mesh(new T.OctahedronGeometry(0.24, 0), mat('#fff7cf'), group)
+    // A white medkit with red crosses on both faces.
+    mesh(new T.BoxGeometry(0.62, 0.46, 0.26), mat('#f3f1e8'), spin)
+    for (const z of [-0.14, 0.14])
+      for (const [w, h] of [[0.34, 0.11], [0.11, 0.34]]) mesh(new T.BoxGeometry(w, h, 0.02), shell, spin).position.z = z
+    mesh(new T.BoxGeometry(0.22, 0.07, 0.12), mat('#202636'), spin).position.y = 0.27
+  } else if (s.kind === 'energy') {
+    // A battery: mint cell, dark bands and a terminal cap.
+    mesh(new T.CylinderGeometry(0.19, 0.19, 0.52, 14), shell, spin)
+    for (const y of [-0.14, 0.04]) mesh(new T.CylinderGeometry(0.2, 0.2, 0.05, 14), mat('#202636'), spin).position.y = y
+    mesh(new T.CylinderGeometry(0.08, 0.08, 0.08, 10), mat('#f3f1e8'), spin).position.y = 0.3
   } else {
-    const crystal = mesh(new T.OctahedronGeometry(0.29, 0), shell, group)
-    crystal.scale.set(0.68, 1.25, 0.68)
+    // Overdrive: a gold bolt inside two counter-turning rings, and a beam of light.
+    const b = mesh(boltGeometry, shell, spin)
+    b.scale.setScalar(1.15)
+    for (const [r, tilt] of [[0.42, 0.5], [0.5, -0.5]]) {
+      const ring = mesh(new T.TorusGeometry(r, 0.025, 6, 32), mat('#fff3b0'), spin)
+      ring.rotation.set(Math.PI / 2 + tilt, 0, 0)
+    }
+    const beam = mesh(new T.CylinderGeometry(0.12, 0.42, 7, 16, 1, true), new T.MeshBasicMaterial({
+      color: info.color, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide }), group)
+    beam.position.y = 2.9
   }
-  const ring = mesh(new T.TorusGeometry(0.32, 0.02, 4, 18), shell, group)
-  ring.rotation.x = Math.PI / 2
-  ring.position.y = -0.22
-  return { group, plate }
-})
+  const label = tag(info.name, info.color)
+  label.position.y = 0.72
+  group.add(label)
+  return { group, plate, spin, label, kind: s.kind }
+}) }
+let pickupModels = buildPickups(),
+  pickupMap: MapDef = map
+/** Swaps the pickup models for the current map's. */
+function syncPickups() {
+  if (pickupMap === map) return
+  for (const p of pickupModels) {
+    p.group.removeFromParent()
+    p.plate.removeFromParent()
+  }
+  pickupModels = buildPickups()
+  pickupMap = map
+}
 const drawDefence = defenceArt(scene)
 const drawWall = rockWallPool(scene)
 const emberPools = Array.from({ length: 4 }, () => {
@@ -261,6 +319,7 @@ export class ArenaView {
     camera.updateProjectionMatrix()
   }
   preview(style: number, t: number) {
+    showArena(signalWorks)
     updateTurbine(this.reduced ? 0 : t)
     this.selected = style
     for (const [i, r] of this.rigs.entries()) {
@@ -299,7 +358,10 @@ export class ArenaView {
   private cameraMatch?: Match
   private stanceEye = rules.eye
   render(match: Match, gameTime: number, dt: number, alpha: number) {
+    showArena(map)
+    syncPickups()
     updateTurbine(this.reduced ? 0 : gameTime)
+    updateArena(match, this.reduced ? 0 : gameTime)
     const me = match.me,
       targetEye = me.sliding > 0 ? 0.89 : rules.eye
     if (this.cameraMatch !== match) {
@@ -491,8 +553,9 @@ export class ArenaView {
       const p = match.pickups[i]
       plate.visible = true
       group.visible = p.wait <= 0
-      group.rotation.y = gameTime * 1.8
-      group.position.y = p.y + 0.53 + (this.reduced ? 0 : Math.sin(gameTime * 3 + i) * 0.065)
+      pickupModels[i].spin.rotation.y = gameTime * (pickupModels[i].kind === 'charge' ? 2.6 : 1.6)
+      pickupModels[i].label.visible = group.position.distanceTo(camera.position) < 16
+      group.position.y = p.y + 0.6 + (this.reduced ? 0 : Math.sin(gameTime * 3 + i) * 0.065)
     })
     drawWall(match.walls[0])
     emberPools.forEach((m, i) => {

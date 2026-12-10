@@ -2,6 +2,8 @@ import displayFont from './fonts/barlow-condensed-latin-800-italic.woff2'
 import { ArenaView } from './artists'
 import { Match, empty } from './sim'
 import { createCourtMap } from './courtMap'
+import { useMap, signalWorks, map as activeMap } from './level'
+import { maps, mapById } from './maps'
 import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
@@ -15,7 +17,8 @@ displayFace
   .then((face) => document.fonts.add(face))
   .catch(() => {})
 const $ = <T extends HTMLElement = HTMLElement>(q: string) => document.querySelector<T>(q)!
-const drawMap = createCourtMap($<HTMLCanvasElement>('#court-plan'))
+let drawMap = createCourtMap($<HTMLCanvasElement>('#court-plan')),
+  plannedMap = activeMap
 const lobby = $('#lobby'),
   hud = $('#hud'),
   panel = $('#panel'),
@@ -64,6 +67,7 @@ let settings = {
   music: true,
   sens: 1,
   level: 0,
+  map: 'signal-works',
 }
 try {
   // Settings saved before the Rift Riot rename are carried over once.
@@ -109,6 +113,21 @@ function setLevel(n: number) {
 }
 levels.forEach((b, k) => (b.onclick = () => { setLevel(k); saveSettings() }))
 setLevel(settings.level)
+const arenaButtons = maps.map((m) => {
+  const b = document.createElement('button')
+  b.className = 'arena'
+  b.textContent = m.name
+  b.onclick = () => { setArena(m.id); saveSettings() }
+  $('#arenas').append(b)
+  return b
+})
+function setArena(id: string) {
+  const m = mapById(id)
+  settings.map = m.id
+  arenaButtons.forEach((b, k) => b.setAttribute('aria-pressed', String(maps[k] === m)))
+  $('#arena-blurb').textContent = m.blurb.replace(/\.?$/, '. ') + 'Favours ' + m.favours + '.'
+}
+setArena(settings.map)
 const control = (keys: string[], label: string) =>
   '<div class="control"><span class="keys">' + keys.map(keycap).join('') + '</span>' + label + '</div>'
 $('#controls-main').innerHTML = [
@@ -228,8 +247,14 @@ function notice(msg: string, seconds = 1.2, big = false) {
   noteBig = big
   noteUntil = (match?.time || 0) + seconds
 }
-function enter() {
+function enter(practice?: unknown) {
   if (!loaded) return
+  // Practice always runs on Signal Works, where the lessons are laid out.
+  useMap(practice === true ? signalWorks : mapById(settings.map))
+  if (plannedMap !== activeMap) {
+    drawMap = createCourtMap($<HTMLCanvasElement>('#court-plan'))
+    plannedMap = activeMap
+  }
   tutorial = null
   hud.classList.remove('practice')
   $('#tutorial').hidden = true
@@ -263,7 +288,7 @@ function enter() {
 }
 function startTutorial() {
   if (!loaded) return
-  enter()
+  enter(true)
   tutorial = { step: 0, startX: match.me.p.x, startZ: match.me.p.z, completedAt: -1 }
   match.bot = () => empty()
   for (const opponent of match.fighters) if (opponent !== match.me) {
@@ -518,7 +543,22 @@ function input() {
 const feed: { s: string; until: number }[] = []
 function handleEvents() {
   for (const e of match.events) {
-    const own = e.who === selection,
+    if (e.who < 0) {
+      // The map's own set pieces.
+      if (e.type === 'trainWarn') {
+        notice('Train incoming! Clear the tracks', 2.4, true)
+        sfx.horn()
+      } else if (e.type === 'train') sfx.trainPass()
+      else if (e.type === 'tide') {
+        notice('Surge Tide! The canal is flooding', 2.2, true)
+        sfx.tide()
+      } else if (e.type === 'spotlight') {
+        notice('Prime Time! Stand in the spotlight', 2.4, true)
+        sfx.primeTime()
+      }
+      continue
+    }
+    const own = e.who === selection && e.other !== e.who,
       source = match.fighters[e.who].p,
       dx = source.x - match.me.p.x,
       dz = source.z - match.me.p.z,
@@ -535,7 +575,8 @@ function handleEvents() {
       loud = own ? 1 : 0.7 * level
     if (e.type === 'frag') {
       const tag = (id: number) => '<span style="color:' + styles[id].color + '">' + styles[id].name + '</span>'
-      feed.unshift({ s: tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4 })
+      // A knockout by the map itself (no rival to credit) names the hazard instead.
+      feed.unshift({ s: e.who === e.other ? e.text + icons.ko + tag(e.other!) : tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4 })
       feed.splice(3)
       if (own) {
         notice('KO! ' + styles[e.other!].name, 1.4, true)
@@ -568,7 +609,7 @@ function handleEvents() {
       notice('Blocked!')
       sfx.block()
     } else if (e.type === 'pickup' && own) {
-      notice(e.text === 'charge' ? 'Fast attacks!' : e.text === 'health' ? '+35 health' : '+45 energy')
+      notice(e.text === 'charge' ? 'Overdrive! Rapid attacks for 7 s' : e.text === 'health' ? '+35 health' : '+45 energy', e.text === 'charge' ? 1.8 : 1.2, e.text === 'charge')
       sfx.pickup(e.text || 'energy')
     } else if (e.type === 'mobility' && (own || near)) {
       if (own) notice(e.text || 'Dodge', 0.65)

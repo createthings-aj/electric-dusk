@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { ventBank, solids } from '../../level'
+import { ventBank, signalWorks } from '../../level'
+const solids = signalWorks.solids
 import { bounds, structures, pads, exchangeSteps, cargoSteps, signalSteps } from '../../district'
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(68, 16 / 9, 0.05, 140)
@@ -15,6 +16,8 @@ function createRenderer() {
 const renderer = createRenderer()
 document.querySelector('main')!.append(renderer.domElement)
 scene.fog = new T.FogExp2(0xc19a9b, 0.014)
+// Map art is built into one group per map; `target` is the group being built.
+let target: T.Object3D = scene
 const cube = new T.BoxGeometry(),
   v = []
 for (let i = 0; i < 24; i++) {
@@ -108,8 +111,11 @@ function sign(x, y, z, w, h, kind, rot = 0, flat = false) {
   m.position.set(x, y, z)
   m.rotation.y = rot
   if (flat) m.rotation.x = -Math.PI / 2
-  scene.add(m)
+  target.add(m)
 }
+const signalGroup = new T.Group()
+scene.add(signalGroup)
+target = signalGroup
 // stepped skyline and window banks
 for (let k = 0; k < 3; k++)
   for (let i = -12; i < 13; i++) {
@@ -322,7 +328,7 @@ for (const s of [-1, 1])
 // West generator. Its circular silhouette can be read from the opposite yard.
 const rotor = new T.Group()
 rotor.position.set(-11.2, 4.05, -10.64)
-scene.add(rotor)
+target.add(rotor)
 function wheel(parent: T.Object3D, geometry: T.BufferGeometry, color: string, z: number) {
   const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color }))
   mesh.position.z = z
@@ -381,7 +387,7 @@ function fascia(
   const face = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map }))
   face.position.set(x, y, z)
   face.rotation.y = rot
-  scene.add(face)
+  target.add(face)
 }
 fascia(-11.55, 4.52, -10.72, 3.8, 0.70, 'SIGNAL CUT', '04', mint)
 fascia(-11.55, 4.52, -13.08, 3.8, 0.70, 'DYNAMO', '01', mint, Math.PI)
@@ -432,7 +438,7 @@ const shadowSheet = new T.Mesh(
 shadowSheet.rotation.x = -Math.PI / 2
 shadowSheet.position.y = 0.006
 shadowSheet.renderOrder = -2
-scene.add(shadowSheet)
+target.add(shadowSheet)
 for (const p of pads) {
   const c = p.x < 0 ? mint : coral,
     sign = Math.sign(p.vz)
@@ -455,16 +461,17 @@ for (let z = -24; z <= 24; z += 3)
 const sky = new T.Mesh(
   new T.SphereGeometry(115, 40, 20),
   new T.ShaderMaterial({
+    uniforms: { low: { value: new T.Color(0.96, 0.46, 0.27) }, high: { value: new T.Color(0.19, 0.2, 0.39) }, glow: { value: 1 } },
     side: T.BackSide,
     depthWrite: false,
     vertexShader:
       'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 ray;void main(){
+    fragmentShader: `uniform vec3 low;uniform vec3 high;uniform float glow;varying vec3 ray;void main(){
     vec3 d=normalize(ray);float t=smoothstep(-.035,.64,d.y);
-    vec3 col=mix(vec3(.96,.46,.27),vec3(.19,.20,.39),t);
+    vec3 col=mix(low,high,t);
     float sun=distance(d,normalize(vec3(-.49,.23,-.84)));
-    col+=vec3(.52,.42,.21)*(1.-smoothstep(.050,.054,sun));
-    col+=vec3(.16,.058,.017)*exp(-sun*5.);
+    col+=glow*vec3(.52,.42,.21)*(1.-smoothstep(.050,.054,sun));
+    col+=glow*vec3(.16,.058,.017)*exp(-sun*5.);
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
   }`,
@@ -472,6 +479,7 @@ const sky = new T.Mesh(
 )
 sky.renderOrder = -10
 scene.add(sky)
+target = signalGroup
 for (let side = 0; side < 4; side++) {
   for (let i = -5; i <= 5; i++) {
     const along = i * 7.4 + rand() * 2,
@@ -508,13 +516,66 @@ for (let side = 0; side < 4; side++) {
       }
   }
 }
-let batch = new T.InstancedMesh(cube, new T.MeshBasicMaterial({ vertexColors: true }), items.length)
-items.forEach(([m, c], i) => {
-  batch.setMatrixAt(i, m)
-  batch.setColorAt(i, c)
-})
-scene.add(batch)
+/** Bakes the boxes drawn since the last flush into one instanced mesh in the current group. */
+function flush() {
+  const batch = new T.InstancedMesh(cube, new T.MeshBasicMaterial({ vertexColors: true }), items.length)
+  items.forEach(([m, c], i) => {
+    batch.setMatrixAt(i, m)
+    batch.setColorAt(i, c)
+  })
+  target.add(batch)
+  items = []
+}
+flush()
 scene.background = new T.Color('#ffae8b')
+/** Sky colours are the shader's own values (linear), as [r, g, b]. */
+const signalLook = { low: [0.96, 0.46, 0.27], high: [0.19, 0.2, 0.39], glow: 1, fog: 0xc19a9b, density: 0.014, background: '#ffae8b' }
+
+/** Paints the cast shadows of a map's solids onto its ground once. */
+function shadows(list: { x: number; z: number; w: number; d: number; top: number; base: number }[], b: { x: number; z: number }) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 40 * b.x
+  canvas.height = 40 * b.z
+  const g = canvas.getContext('2d')!
+  g.scale(20, 20)
+  g.translate(b.x, b.z)
+  g.beginPath()
+  for (const s of list) {
+    if (s.top < 0.5 || s.top - s.base < 0.15 || s.base > 4) continue
+    const x = s.x - s.w / 2, z = s.z - s.d / 2, u = x + s.w, v = z + s.d, dx = s.top * 0.52, dz = s.top * 0.38
+    g.moveTo(x, z); g.lineTo(u, z); g.lineTo(u + dx, z + dz); g.lineTo(u + dx, v + dz); g.lineTo(x + dx, v + dz); g.lineTo(x, v)
+    g.closePath()
+  }
+  g.fillStyle = 'rgba(34,30,61,.34)'
+  g.fill()
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  const sheet = new T.Mesh(new T.PlaneGeometry(2 * b.x, 2 * b.z), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
+  sheet.rotation.x = -Math.PI / 2
+  sheet.position.y = 0.006
+  sheet.renderOrder = -2
+  target.add(sheet)
+}
+type Look = typeof signalLook
+/** Sets the sky, fog and clear colour for a map. */
+function look(l: Look) {
+  const m = sky.material as T.ShaderMaterial
+  ;(m.uniforms.low.value as T.Color).setRGB(l.low[0], l.low[1], l.low[2], T.LinearSRGBColorSpace)
+  ;(m.uniforms.high.value as T.Color).setRGB(l.high[0], l.high[1], l.high[2], T.LinearSRGBColorSpace)
+  m.uniforms.glow.value = l.glow
+  ;(scene.fog as T.FogExp2).color.set(l.fog)
+  ;(scene.fog as T.FogExp2).density = l.density
+  ;(scene.background as T.Color).set(l.background)
+}
+/** Drawing tools for the other maps' art (src/art/strike/arenas.ts). */
+export const kit = {
+  box, sign, fascia, flush, shadows, look, rand, signalGroup, signalLook,
+  colors: { ink, coral, mint, gold, paper },
+  begin(group: T.Object3D) {
+    target = group
+    items = []
+  },
+}
 export function updateTurbine(time: number) {
   blades.rotation.z = time * 0.53
 }
