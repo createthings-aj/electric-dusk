@@ -44,7 +44,7 @@ SONGS = {
               (1, 0, 15, 2), (1, 3, 17, 3), (1, 6, 19, 2), (1, 8, 22, 4), (1, 13, 19, 3)],
     ),
     'turbo_groove': dict(
-        title='Turbo Groove', tempo=138, root=46, swing=0.55,  # B♭
+        title='Turbo Groove', tempo=160, root=46, swing=0.52, breaks=True,  # B♭
         prog=[(1, 0, [3, 7, 10, 14]), (1, 5, [4, 7, 10, 14]), (1, 8, [4, 7, 11]), (1, 10, [4, 7, 10, 13])],  # B♭m9 E♭9 G♭ A♭7♭9
         bridge=[(2, 3, [3, 7, 10]), (2, 10, [4, 7, 10, 13])],
         bass=[(0, 0, 1, 120), (1, 0, 1, 70), (3, 12, 1, 112), (5, 10, 1, 96), (6, 0, 1, 106), (8, 12, 1, 114),
@@ -70,7 +70,7 @@ FORM = [
 def write(key):
     S = SONGS[key]
     bars = sum(b for _, b, _ in FORM)
-    song = Song(S['title'], bars=bars, tempo=S['tempo'], meter=(4, 4), tail_seconds=3, performance={'version': 2},
+    song = Song(S['title'], bars=bars, tempo=S['tempo'], meter=(4, 4), tail_seconds=6, performance={'version': 2},
                 config=os.environ.get('MUSIC_SKILL_CONFIG'))
     start = {}
     at = 1
@@ -84,12 +84,15 @@ def write(key):
 
     root = S['root']
     sw = {'ratio': S['swing'], 'unit': 0.25}
-    duck = {'by': 'kit', 'keys': [KICK], 'depth_db': 3, 'release_ms': 140}
+    brk = S.get('breaks')
+    duck = {'by': 'kit', 'keys': [KICK], 'depth_db': 5 if brk else 3, 'release_ms': 110 if brk else 140}
 
     kit = song.part('kit', 'drums', 'rusty 0:0', drums=True, performance={'swing': sw},
-                    mix={'level_dbfs': -15, 'reverb_db': -22, 'space': 'room', 'saturate': 0.25})
+                    mix={'level_dbfs': -13 if brk else -15, 'reverb_db': -22, 'space': 'room',
+                         'saturate': {'drive': 0.7, 'curve': 'erf'} if brk else 0.25})
     clap = song.part('clap', 'drums', engine='drum_synth', drums=True, kit={'style': '909', 'tune': 1, 'gated_ms': 160, 'gated_db': -8},
-                     mix={'level_dbfs': -22, 'highpass': 200, 'reverb_db': -18, 'space': 'plate'})
+                     mix={'level_dbfs': -19 if brk else -22, 'highpass': 40 if brk else 200, 'reverb_db': -18, 'space': 'plate',
+                          'saturate': 0.4 if brk else 0})
     bass = song.part('bass', 'bass', 'bass_pick 0:0', keys=(26, 46), performance={'swing': sw},
                      mix={'level_dbfs': -19, 'highpass': 30, 'reverb_db': None, 'saturate': 0.35, 'duck': duck})
     slap = song.part('slap', 'bass', engine='surge', surge={'preset': 'fm_slap'}, keys=(36, 72), performance={'swing': sw},
@@ -97,7 +100,7 @@ def write(key):
     sub = song.part('sub', 'bass', engine='synth', synth={'preset': 'sub_bass'}, keys=(24, 52),
                     mix={'level_dbfs': -24, 'lowpass': 140, 'reverb_db': None, 'duck': duck})
     keys = song.part('keys', 'rhythm', engine='surge', surge={'preset': S['keys_patch']}, keys=(48, 84), performance={'swing': sw},
-                     mix={'level_dbfs': -24, 'highpass': 180, 'reverb_db': -20, 'pan': -0.3, 'duck': duck})
+                     mix={'level_dbfs': -27 if brk else -24, 'highpass': 180, 'reverb_db': -20, 'pan': -0.3, 'duck': duck})
     horns = song.part('horns', 'rhythm', engine='surge', surge={'preset': S['horn_patch']}, keys=(48, 88), performance={'swing': sw},
                       mix={'level_dbfs': -21, 'highpass': 160, 'reverb_db': -17, 'pan': 0.25, 'saturate': 0.2,
                            'delay': {'beats': 0.75, 'feedback': 0.22, 'send_db': -22, 'ping_pong': True, 'highpass': 600}})
@@ -136,6 +139,63 @@ def write(key):
 
     beat = lambda step: 1 + step / 4  # 16th step (0–15) → beat
 
+    # Hardcore breaks: a four-bar chopped break (kicks, snares, ghost snares as (step, velocity)),
+    # a drum-machine kick and clap layered under the kit, rolls into every section.
+    BREAK = [
+        ([0, 2, 10, 11], [(4, 124), (7, 58), (9, 62), (12, 122), (15, 60)]),
+        ([0, 2, 10, 11], [(4, 124), (7, 58), (9, 62), (12, 122), (15, 60)]),
+        ([0, 2, 10], [(4, 124), (7, 60), (9, 64), (14, 120)]),
+        ([2, 10], [(1, 70), (4, 124), (7, 62), (9, 66), (12, 116), (13, 84), (15, 110)]),
+    ]
+
+    def breakbeat(bar, ident, in_sec, last, full, peak):
+        if ident == 'break':  # half-time stomp, then a snare roll that doubles up into the drop
+            if in_sec < 3:
+                kit.note(bar, 1, KICK, 0.25, velocity=124)
+                clap.note(bar, 1, KICK, 0.25, velocity=120)
+                kit.note(bar, beat(10), KICK, 0.25, velocity=110)
+                kit.note(bar, 3, SNARE, 0.25, velocity=124)
+                clap.note(bar, 3, CLAP, 0.25, velocity=120)
+                for st in range(0, 16, 2):
+                    kit.note(bar, beat(st), HAT, 0.25, velocity=74 + 20 * (st % 4 == 0))
+            else:
+                for i, st in enumerate(range(0, 8, 2)):
+                    kit.note(bar, beat(st), SNARE, 0.25, velocity=72 + i * 6)
+                for i, st in enumerate(range(8, 16)):
+                    kit.note(bar, beat(st), SNARE, 0.125, velocity=94 + i * 4)
+                    kit.note(bar, beat(st) + 0.125, SNARE, 0.125, velocity=90 + i * 4)
+            return
+        kicks, snares = BREAK[in_sec % 4]
+        busy = full or ident == 'drop'
+        for st in kicks:
+            kit.note(bar, beat(st), KICK, 0.25, velocity=126 if st in (0, 10) else 112)
+            if st in (0, 2, 10):
+                clap.note(bar, beat(st), KICK, 0.25, velocity=122 if st == 0 else 108)
+        for st, vel in snares:
+            if vel < 80 and not busy:
+                continue
+            kit.note(bar, beat(st), SNARE, 0.25, velocity=min(127, vel + (4 if peak else 0)))
+            if vel >= 110:
+                clap.note(bar, beat(st), CLAP, 0.25, velocity=118)
+        # hats: 16ths with accents and an open hat lifting into beat 4; a ride on top at the peak
+        for st in range(16):
+            if st == 13:
+                kit.note(bar, beat(st), OPEN, 0.25, velocity=100)
+            elif busy or st % 2 == 0:
+                kit.note(bar, beat(st), HAT, 0.25, velocity=[110, 66, 92, 74][st % 4])
+            if peak and st % 4 == 0:
+                kit.note(bar, beat(st) + 0.125 * 0, RIDE, 0.25, velocity=96 if st else 112)
+        if in_sec % (2 if peak else 4) == 0:
+            kit.note(bar, 1, CRASH, 2, velocity=124 if in_sec == 0 else 108)
+        if last:  # 32nd-note snare and tom roll into the next section (and back into bar 1)
+            fill = [SNARE, SNARE, TOM_HI, TOM_HI, TOM_MID, TOM_MID, TOM_LO, SNARE]
+            for i, st in enumerate(range(8, 16)):
+                kit.note(bar, beat(st), fill[i], 0.125, velocity=96 + i * 4)
+                kit.note(bar, beat(st) + 0.125, SNARE, 0.125, velocity=88 + i * 5)
+        elif in_sec % 4 == 3 and ident != 'drop':  # a short snare stutter every fourth bar
+            for i, st in enumerate((14, 15)):
+                kit.note(bar, beat(st) + 0.125, SNARE, 0.125, velocity=96 + i * 10)
+
     for bar in range(1, bars + 1):
         ident = section(bar)
         in_sec = bar - start[ident]
@@ -145,7 +205,9 @@ def write(key):
         peak = ident == 'hook2'
 
         # ── drums ──
-        if ident == 'break':
+        if brk:
+            breakbeat(bar, ident, in_sec, last, full, peak)
+        elif ident == 'break':
             for st in (0, 10):
                 kit.note(bar, beat(st), KICK, 0.25, velocity=112)
             clap.note(bar, 3, CLAP, 0.25, velocity=118)
