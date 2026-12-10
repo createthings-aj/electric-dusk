@@ -55,6 +55,10 @@ for (const [x, y, z, intensity, color] of [
   scene.add(l)
 }
 const loader = new GLTFLoader()
+/** First-person arm placement per fighter: size, offsets (m) forward along the aim and down, and tilt (radians):
+ * the arms swing up about the eye so the forearm, sleeve pattern and glove read instead of the upper sleeve.
+ * Air tilts further because its puffy sleeves otherwise hide the hands. Same clips, same effects. */
+const FIRST_PERSON = [0.48, 0.35, 0.35, 0.35].map((tilt) => ({ scale: 0.66, forward: 0.23, down: 0.13, tilt }))
 function armsGeometry(mesh: T.SkinnedMesh) {
   const g = mesh.geometry,
     weights = g.getAttribute('skinWeight'),
@@ -568,7 +572,8 @@ export class ArenaView {
       const offset = cast?.locked ? cast.yaw - a.yaw : 0
       const strikeYaw = a.yaw + Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - recover)
       r.root.rotation.set(0, own ? a.yaw : strikeYaw, 0)
-      r.root.scale.setScalar(own ? 0.72 : 1)
+      const fp = (globalThis as any).__fp?.[i] ?? FIRST_PERSON[i]
+      r.root.scale.setScalar(own ? fp.scale : 1)
       if (fading) {
         // Pop up for a beat, then shrink into the shards.
         const k = koAge / KO_TIME
@@ -577,19 +582,20 @@ export class ArenaView {
         r.shadow.scale.set(0.43 * size, 0.3 * size, 1)
       } else r.shadow.scale.set(0.43, 0.3, 1)
       if (own) {
-        // Pivot the first-person arms about the eye as the aim pitches.
-        const pitch = a.pitch,
+        // Pivot the first-person arms about the eye as the aim pitches (plus the fighter's own tilt).
+        // The tilt fades out looking down, where it would show the open shoulder ends of the cut-out arms.
+        const pitch = a.pitch + (fp.tilt ?? 0) * T.MathUtils.clamp(1 + a.pitch / 0.6, 0, 1),
           base = vec(0, eye, 0),
           offset = base
             .clone()
-            .multiplyScalar(0.72)
+            .multiplyScalar(fp.scale)
             .applyAxisAngle(vec(1, 0, 0), -pitch)
             .applyAxisAngle(vec(0, 1, 0), a.yaw)
         r.root.position.add(base.sub(offset))
         r.root.position.y += me.stairOffset
         r.root.rotation.set(-pitch, a.yaw, 0, 'YXZ')
-        r.root.position.addScaledVector(facing(a.yaw, pitch), 0.23)
-        r.root.position.y -= 0.11
+        r.root.position.addScaledVector(facing(a.yaw, a.pitch), fp.forward)
+        r.root.position.y -= fp.down
       }
       // Restore the sampled clip before applying the next frame's locomotion offsets.
       // Three's mixer skips writes to unchanged tracks, including a held pose.

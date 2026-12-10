@@ -262,3 +262,10 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Test hooks: `?qualitytest` exposes `riftQuality()`; `?slowgpu=N` / `?slowcpu=N` add artificial frame cost.
 - Checked with tools/audit/quality.cjs in Chromium and WebKit: normal match stays at full; slow drawing settles at 0.85; slow CPU returns to full after probing. npm test 76, poses unchanged. Sim untouched.
 
+## 3.6 First-person arms (2026-12-10, deployed)
+- Placement only (artists.ts FIRST_PERSON): scale 0.72 -> 0.66, down 0.11 -> 0.13, and a new upward tilt about the eye (Air 0.48 rad, others 0.35) so the forearm, sleeve stripes and glove read instead of the upper sleeve. The tilt fades out looking down (gone by -0.6 rad pitch). Clips, moves and effects untouched; effects still leave from the hands.
+- Rejected: pushing the arms forward (shows the open shoulder ends of the cut-out arms); a separate narrow-FOV arms pass (hand-attached effects would no longer line up).
+- Known, pre-existing: at a steep downward look Water's sleeve openings show dark (same at the old placement).
+- Harness: `A.firstPerson(id)` takes a seat and `A.renderOwn()` renders through the game camera; `A.tick` now passes the seated player's input to the sim (other audits seat nobody, unchanged). New tools/audit/firstperson.cjs.
+- Checks: firstperson sheets in Chromium and WebKit, npm test 76, poses unchanged, real matches clean.
+

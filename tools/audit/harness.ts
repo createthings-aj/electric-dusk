@@ -27,7 +27,7 @@ view.load().then(() => {
       const ev: any[] = []
       for (let k = 0; k < n; k++) {
         if (scripts) for (const id in scripts) match.inputs[id] = scripts[id]
-        match.tick(empty())
+        match.tick(scripts?.[match.player] ?? empty())
         for (const e of match.events) ev.push({ type: e.type, who: e.who, other: e.other, text: e.text, t: match.time })
         match.events.length = 0
       }
@@ -49,6 +49,17 @@ view.load().then(() => {
       view.pickDetail(match, camera.position)
       renderer.info.reset()
       renderer.render(scene, camera)
+      return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }
+    },
+    // First-person: take fighter id's seat and render through the game's own camera (as in play).
+    firstPerson(id: number) {
+      match.player = id
+      Object.defineProperty(match, 'me', { get: () => match.fighters[id], configurable: true })
+      return true
+    },
+    renderOwn(dt = 1 / 60) {
+      renderer.info.reset()
+      view.render(match, match.time, dt, 1)
       return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }
     },
     shot(q = 0.9) { return renderer.domElement.toDataURL('image/jpeg', q) },
