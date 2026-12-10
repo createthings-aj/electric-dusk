@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#151724" />
-    <title>Electric Dusk — Transit Court</title>
+    <title>Rift Riot</title>
     <style>
       :root {
         --ink: #151724;
@@ -64,19 +64,12 @@
         background: linear-gradient(90deg, #151724f2 0%, #191c2bee 30%, #1b1e2ca8 44%, transparent 62%);
       }
       .entry { width: min(440px, 46%); margin: 32px 0 32px 5vw; display: grid; gap: 16px; }
-      #lobby h1 {
-        position: relative; isolation: isolate; text-transform: uppercase;
-        font-size: clamp(60px, 7.6vw, 116px); line-height: .82; letter-spacing: -.028em;
-        transform: rotate(-3deg) skewX(-6deg); transform-origin: left center;
-        text-shadow: 3px 4px 0 #24202d, 6px 6px 0 #dc4968; margin-bottom: 6px;
-      }
-      #lobby h1 span { display: block; color: var(--acid); width: max-content; }
-      #lobby h1 span::after {
-        content: ''; display: block; width: 108%; height: 10px; background: var(--paint);
-        clip-path: polygon(0 40%, 37% 9%, 95% 0, 81% 30%, 100% 34%, 60% 72%, 9% 100%, 23% 68%, 0 88%);
-      }
-      .rules { margin: 0; font-size: 18px; color: #e2e4ea; }
-      .rules b { color: var(--acid); font: italic 800 1.35em/1 var(--heading); }
+      #lobby h1.logo { margin: -2% 0 14px -3%; line-height: 0; }
+      #lobby h1.logo svg { width: min(420px, 94%); height: auto; stroke: none; filter: drop-shadow(0 6px 14px #0009); }
+      .song { color: var(--acid); font-size: .9em; }
+      button.mini { margin-left: auto; padding: 4px 10px; font-size: 13px; border-radius: 999px; }
+      .rules { margin: 0; font: italic 800 23px/1.1 var(--heading); text-transform: uppercase; letter-spacing: .01em; color: #f4f1e8; text-shadow: 2px 2px 0 #24202d; }
+      .rules b { color: var(--acid); font-size: 1.3em; }
       .fighters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
       .pick {
         --swatch: #fff;
@@ -269,7 +262,7 @@
 
       @media (max-height: 700px) {
         .entry { gap: 11px; margin-block: 18px; }
-        #lobby h1 { font-size: clamp(50px, 6vw, 84px); }
+        #lobby h1.logo svg { width: min(340px, 88%); }
         .pick { padding: 10px 4px 8px; }
         .pick svg { width: 30px; height: 30px; }
         .coach { top: 10px; padding: 10px 16px; gap: 6px; }
@@ -301,13 +294,13 @@
     </style>
   </head>
   <body>
-    <main aria-label="Electric Dusk 3D arena"></main>
+    <main aria-label="Rift Riot 3D arena"></main>
     <div id="lobby">
       <button class="icon-btn" id="guide" aria-label="Controls and settings" title="Controls and settings">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
       </button>
       <section class="entry">
-        <h1>Electric<span>Dusk</span></h1>
+        <h1 class="logo"><!--rift-riot-logo--></h1>
         <p class="rules">Knock out your rivals. First to <b>8</b> wins!</p>
         <div class="fighters" role="group" aria-label="Pick your fighter"></div>
         <div class="kit-brief" aria-live="polite">
@@ -392,6 +385,7 @@
             <summary>Settings</summary>
             <div class="settings">
               <label><input type="checkbox" id="sound" /> Sound</label>
+              <label><input type="checkbox" id="music" /> Music <span class="song">♪ <span id="now-playing">Riot Strut</span></span> <button type="button" id="next-song" class="mini">Next song</button></label>
               <label>Mouse speed <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
               <label><input type="checkbox" id="motion" /> Calmer camera</label>
               <label><input type="checkbox" id="low" /> Faster graphics (for slower computers)</label>

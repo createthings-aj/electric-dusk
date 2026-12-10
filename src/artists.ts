@@ -7,9 +7,14 @@ import { defenceArt } from './defenceArt'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { scene, camera, renderer, updateTurbine } from './art/strike/court'
-import { effectsQuality } from './art/breaker/elements'
+import { effectsQuality, waveReady } from './art/breaker/elements'
 import { makeFX, renderRefraction } from './art/reach/elements'
-import files from './art/breaker/models.json'
+import fighter0 from './art/breaker/fighter-0.bin'
+import fighter1 from './art/breaker/fighter-1.bin'
+import fighter2 from './art/breaker/fighter-2.bin'
+import fighter3 from './art/breaker/fighter-3.bin'
+import { inflate } from './art/breaker/waveData'
+const files = [fighter0, fighter1, fighter2, fighter3]
 import { styles as S, rules, kits } from './tuning'
 import { createTechniqueArt } from './techniqueArt'
 import { Match, Fighter, facing } from './sim'
@@ -66,11 +71,7 @@ function armsGeometry(mesh: T.SkinnedMesh) {
   return first
 }
 export async function loadFighter(file: string, i: number) {
-  const data = await new Response(
-    new Blob([Uint8Array.from(atob(file), (c) => c.charCodeAt(0))])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip')),
-  ).arrayBuffer()
+  const data = await inflate(file)
   const gltf = await loader.parseAsync(data, ''),
     root = new T.Group()
   root.add(gltf.scene)
@@ -247,7 +248,8 @@ export class ArenaView {
     if(shell) shell.geometry=geometry
   }
   async load() {
-    this.rigs = await Promise.all(files.map(loadFighter))
+    const [rigs] = await Promise.all([Promise.all(files.map(loadFighter)), waveReady])
+    this.rigs = rigs
     this.setArtwork(this.artStyle)
     this.resize()
   }

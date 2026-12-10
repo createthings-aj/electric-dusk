@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { makeFX as previous } from '../refine/elements'
-import encodedCrests from './crest.json'
+import crestUrl from './crest.bin'
+import waveUrl from './wave.bin'
+import { decodeWave, inflate } from './waveData'
 import foamFrames from './foam.json'
 import contacts from './contact.json'
-import encoded from './surface.json'
 import { fireball } from '../flow/fireball'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const clamp = (x) => Math.max(0, Math.min(1, x))
@@ -11,32 +12,17 @@ const smooth = (x) => {
   x = clamp(x)
   return x * x * (3 - 2 * x)
 }
-const packed = Uint8Array.from(atob(encoded.data), (c) => c.charCodeAt(0))
-const fluid = await new Response(
-  new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')),
-).arrayBuffer()
-const crests = new Uint8Array(
-  await new Response(
-    new Blob([Uint8Array.from(atob(encodedCrests), (c) => c.charCodeAt(0))])
-      .stream()
-      .pipeThrough(new DecompressionStream('gzip')),
-  ).arrayBuffer(),
-)
-let startVertex = 0
-const offsets = [],
-  dv = new DataView(fluid)
-for (let b = 0; b < fluid.byteLength; ) {
-  const nv = dv.getUint32(b, true),
-    ni = dv.getUint32(b + 4, true)
-  b += 8
-  offsets.push({
-    crest: crests.subarray(startVertex, startVertex + nv),
-    pos: new Int16Array(fluid, b, nv * 3),
-    idx: new Uint16Array(fluid, b + nv * 6, ni),
-  })
-  b += nv * 6 + ni * 2
-  startVertex += nv
-}
+const offsets = []
+// The baked surface loads alongside the fighters instead of blocking the first script.
+export const waveReady = Promise.all([inflate(waveUrl), inflate(crestUrl)]).then(([fluid, crestBuffer]) => {
+  const crests = new Uint8Array(crestBuffer)
+  let startVertex = 0
+  for (const { pos, idx } of decodeWave(fluid)) {
+    const nv = pos.length / 3
+    offsets.push({ crest: crests.subarray(startVertex, startVertex + nv), pos, idx })
+    startVertex += nv
+  }
+})
 import { renderer } from '../strike/court'
 const backdrop = new T.WebGLRenderTarget(4, 4, { depthBuffer: true })
 const screen = new T.Vector2()

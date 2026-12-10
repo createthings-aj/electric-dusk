@@ -3,7 +3,7 @@ const { mkdtempSync, writeFileSync, rmSync } = require('node:fs')
 const { join } = require('node:path')
 const { tmpdir } = require('node:os')
 const { execFileSync } = require('node:child_process')
-const dir = mkdtempSync(join(tmpdir(), 'electric-dusk-tests-'))
+const dir = mkdtempSync(join(tmpdir(), 'rift-riot-tests-'))
 try {
   const test = join(dir, 'match.cjs')
   const bundle = buildSync({

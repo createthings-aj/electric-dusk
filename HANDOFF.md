@@ -1,4 +1,6 @@
-# Electric Dusk handoff
+# Rift Riot handoff
+
+The game was renamed from Electric Dusk to **Rift Riot** on December 9, 2026. The repository and Pages URL still use `electric-dusk`.
 
 [Play the game](https://createthings-aj.github.io/electric-dusk/) · [Source](https://github.com/createthings-aj/electric-dusk) · [Build and deploy history](https://github.com/createthings-aj/electric-dusk/actions/workflows/pages.yml)
 
@@ -21,7 +23,10 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 
 **Water bot balance (owner-approved):** Tidal Sweep's authored windup (0.3 s) is unchanged, and so is the player's Water. A Water bot now holds still and faces its target before Tidal Sweep or Surge: 0.55 s on Easy, 0.45 s on Normal, 0.35 s on Hard (`waterStrikeSet` in `src/sim.ts`). In 36 bot matches, Water's wins (ties counted) fell from 23 to 16 and its kill/death ratio from 1.53 to 1.15. Air is now 1.31, Earth 0.89 and Fire 0.72; Fire was already the weakest. Tidal Sweep knockouts fell from 97 to 42 while Undertow Whip rose from 92 to 128. One test was added (64 checks).
 
-Remaining audit issue awaiting the owner's decision: the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
+**Rift Riot rename, faster load and audio (owner-requested, December 9 evening):**
+- **Name and logo:** the owner's logo is `src/brand/rift-riot-logo.svg`. `build.cjs` inlines it into the lobby so it shows before any script loads, with the global icon stroke removed. The rules line uses the Barlow Condensed display font. Saved settings carry over from the old `electric-dusk-settings` key.
+- **Load:** the art data moved out of the script into binary files (`src/art/breaker/*.bin`). The site build writes them as content-hashed files under `assets/` that download in parallel, while `Play.html` still embeds everything. The Water wave is repacked losslessly (`waveData.ts`, byte-identical after decoding): 5.7 MB down to 2.9 MB. The script went from 12.6 MB to 1.16 MB (360 KB gzipped). Total download is about 7.1 MB, down from 8.7 MB. In local tests, time to Play was 4.6 s → 3.7 s on software-rendered Chromium and 2.4 s → 0.7 s on WebKit.
+- **Audio:** `src/audio.ts` synthesizes everything live with Web Audio, so there are no files and no licences. It has sound effects for each element (attack, super windup and release, Surge, power moves), movement, hits, hurt, block, counter, KO, being knocked out, respawn, pickups, Surge ready, UI clicks, fighter picks, match start, and win or lose. It also plays three original funk tracks that cycle in order: Riot Strut (124 BPM), Neon Hustle (130) and Turbo Groove (138). Music starts on the first click or key, ducks under menus, and has its own setting with the song name and a Next song button. `renderOffline()` renders songs or effects for previews.
 
 ## Start here
 

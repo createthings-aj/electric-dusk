@@ -1,4 +1,4 @@
-name: Test and publish Electric Dusk
+name: Test and publish Rift Riot
 
 on:
   push:

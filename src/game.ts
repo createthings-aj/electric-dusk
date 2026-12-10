@@ -5,6 +5,7 @@ import { createCourtMap } from './courtMap'
 import { elementIcons, icons, keycap } from './icons'
 import { rules, styles, kits } from './tuning'
 import { renderer } from './art/strike/court'
+import { armAudio as startAudio, setAudio, sfx, startMusic, duckMusic, skipSong, type Element as Elem } from './audio'
 const displayFace = new FontFace('Barlow Condensed', 'url(' + displayFont + ')', {
   weight: '800',
   style: 'italic',
@@ -60,11 +61,13 @@ let settings = {
   low: false,
   motion: matchMedia('(prefers-reduced-motion:reduce)').matches,
   sound: true,
+  music: true,
   sens: 1,
   level: 0,
 }
 try {
-  Object.assign(settings, JSON.parse(localStorage.getItem('electric-dusk-settings') || '{}'))
+  // Settings saved before the Rift Riot rename are carried over once.
+  Object.assign(settings, JSON.parse(localStorage.getItem('rift-riot-settings') || localStorage.getItem('electric-dusk-settings') || '{}'))
 } catch {}
 if (!(settings.sens >= 0.5 && settings.sens <= 2)) settings.sens = 1
 if (![0, 1, 2].includes(settings.level)) settings.level = 0
@@ -78,10 +81,10 @@ for (const [i, s] of styles.entries()) {
   button.style.setProperty('--swatch', s.color)
   button.innerHTML = elementIcons[i] + '<b>' + s.name + '</b>'
   button.setAttribute('aria-label', s.name)
-  button.onclick = () => choose(i)
+  button.onclick = () => choose(i, true)
   choices.append(button)
 }
-function choose(i: number) {
+function choose(i: number, picked = false) {
   selection = i
   const s = styles[i]
   document.documentElement.style.setProperty('--el', s.color)
@@ -95,6 +98,7 @@ function choose(i: number) {
   $('#kit-tip').textContent = fighterTips[i]
   $('#guide-kit').textContent = s.name + ' tip: ' + kit.tip + ' Your shield is extra strong against ' + styles[kit.beats].name + '.'
   $('#tutorial-start').innerHTML = icons.practice + 'Practice as ' + s.name
+  if (picked) sfx.pick(i as Elem)
   Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
@@ -154,7 +158,7 @@ function setSlot(id: string, cd: number, off: boolean, badge = '') {
   s.el.classList.toggle('off', off)
   s.cd.textContent = cd > 0.05 ? (cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1)) : off ? badge : ''
 }
-for (const name of ['low', 'motion', 'sound'] as const) {
+for (const name of ['low', 'motion', 'sound', 'music'] as const) {
   const box = $<HTMLInputElement>('#' + name)
   box.checked = settings[name]
   box.onchange = () => {
@@ -173,55 +177,31 @@ function applySettings() {
   // The approved cel-shaded roster is the only artwork offered to players.
   view.setArtwork('roster')
   view.low = settings.low
+  setAudio(settings.sound, settings.music)
   view.resize()
   saveSettings()
 }
 function saveSettings() {
   try {
-    localStorage.setItem('electric-dusk-settings', JSON.stringify(settings))
+    localStorage.setItem('rift-riot-settings', JSON.stringify(settings))
   } catch {}
 }
-let audio: AudioContext | undefined
 function armAudio() {
-  if (!settings.sound) return
-  try {
-    audio ??= new AudioContext()
-    void audio.resume().catch(() => {})
-  } catch {}
+  setAudio(settings.sound, settings.music)
+  startAudio()
+  startMusic((title) => ($('#now-playing').textContent = title))
 }
-function tone(
-  freq: number,
-  length: number,
-  type: OscillatorType = 'sine',
-  gain = 0.035,
-  end = freq * 0.6,
-  pan = 0,
-) {
-  if (!settings.sound || !audio || audio.state !== 'running') return
-  const os = audio.createOscillator(),
-    vol = audio.createGain(),
-    t = audio.currentTime
-  os.type = type
-  os.frequency.setValueAtTime(freq, t)
-  os.frequency.exponentialRampToValueAtTime(Math.max(28, end), t + length)
-  vol.gain.setValueAtTime(0.0001, t)
-  vol.gain.exponentialRampToValueAtTime(gain, t + 0.008)
-  vol.gain.exponentialRampToValueAtTime(0.0001, t + length)
-  os.connect(vol)
-  const stereo = pan && audio.createStereoPanner ? audio.createStereoPanner() : null
-  if (stereo) {
-    stereo.pan.value = pan
-    vol.connect(stereo)
-    stereo.connect(audio.destination)
-  } else vol.connect(audio.destination)
-  os.start(t)
-  os.stop(t + length + 0.008)
-  os.onended = () => {
-    os.disconnect()
-    vol.disconnect()
-    stereo?.disconnect()
-  }
+// Any first click or key in the lobby starts the soundtrack.
+addEventListener('pointerdown', armAudio, { once: true })
+addEventListener('keydown', armAudio, { once: true })
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest?.('button:not(.pick), .level')) sfx.click()
+})
+$('#next-song').onclick = () => {
+  armAudio()
+  skipSong()
 }
+let surgeWasReady = false
 let quickTapUntil = -1, signatureTapUntil = -1, attackFlashUntil = -1
 function resetInput() {
   quickTapUntil = signatureTapUntil = attackFlashUntil = -1
@@ -276,6 +256,9 @@ function enter() {
   note = ''
   lock()
   paintHUD()
+  duckMusic(1)
+  surgeWasReady = false
+  if (!tutorial) sfx.matchStart()
 }
 function startTutorial() {
   if (!loaded) return
@@ -316,8 +299,7 @@ function cheer() {
   el.hidden = true
   void el.offsetWidth
   el.hidden = false
-  tone(660, 0.12, 'triangle', 0.06, 990)
-  setTimeout(() => tone(880, 0.16, 'triangle', 0.05, 1320), 110)
+  sfx.cheer()
 }
 function advanceTutorial(c: ReturnType<typeof empty>) {
   if (!tutorial) return
@@ -374,6 +356,12 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
     : which === 'paused' ? 'Paused'
     : which === 'tutorialDone' ? styles[selection].name + ' is ready!' : outcome()
   $('#result').innerHTML = which === 'result' ? board() : ''
+  duckMusic(which === 'result' ? 0.7 : 0.45)
+  if (which === 'result') {
+    const top = Math.max(...match.fighters.map((a) => a.score))
+    if (match.me.score === top) sfx.win()
+    else sfx.lose()
+  }
   const c = which === 'result' ? $('#again') : $('#continue')
   c.focus()
 }
@@ -391,6 +379,7 @@ function resume() {
   }
   if (state !== 'paused') return
   armAudio()
+  duckMusic(1)
   hud.inert = false
   state = 'live'
   panel.hidden = true
@@ -538,60 +527,63 @@ function handleEvents() {
       else signatureTapUntil = -1
       attackFlashUntil = match.time + .11
     }
+    const el = e.who as Elem,
+      loud = own ? 1 : 0.7 * level
     if (e.type === 'frag') {
       const tag = (id: number) => '<span style="color:' + styles[id].color + '">' + styles[id].name + '</span>'
       feed.unshift({ s: tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4 })
       feed.splice(3)
       if (own) {
         notice('KO! ' + styles[e.other!].name, 1.4, true)
-        tone(620, 0.16, 'sine', 0.065, 970)
-      }
+        sfx.ko()
+      } else if (e.other === selection) sfx.knockedOut()
     } else if (e.type === 'ultimate' && near) {
       notice(own ? 'Surge!' : styles[e.who].name + ' used Surge!', 1.2, own)
-      tone(165,.35,'triangle',own ? .085 : .055 * level,740,pan)
+      sfx.surge(el, own ? 0 : pan, loud)
     } else if (e.type === 'hit') {
       if (own) {
         hitUntil = match.time + 0.18
-        tone(760, 0.05, 'sine', 0.036, 520)
+        sfx.hitConfirm()
       }
       if (e.other === selection) {
         hurtUntil = match.time + 0.19
         hitFrom = Math.atan2(dx, dz)
+        sfx.hurt(pan)
       }
+    } else if (e.type === 'cast' && near) {
+      sfx.charge(el, own ? 0 : pan, loud)
     } else if (e.type === 'release' && near) {
-      tone(
-        [400, 230, 92, 142][e.who],
-        0.22,
-        'triangle',
-        own ? 0.085 : 0.055 * level,
-        [240, 138, 56, 85][e.who],
-        pan,
-      )
+      sfx.release(el, own ? 0 : pan, loud)
     } else if (e.type === 'technique' && near) {
-      tone([520, 285, 94, 154][e.who], [0.16, 0.20, 0.24, 0.23][e.who], 'triangle', own ? 0.04 : 0.03 * level, [230, 560, 42, 64][e.who], pan)
+      sfx.attack(el, own ? 0 : pan, own ? 0.8 : 0.6 * level)
     } else if (e.type === 'counter' && near) {
       if (own) notice('Counter!', 0.9)
       else if (e.other === selection) notice('Countered!', 0.9)
-      tone(420, 0.14, 'triangle', own ? 0.06 : 0.035 * level, 840, pan)
+      sfx.counter(pan, own || e.other === selection ? 1 : level)
     } else if (e.type === 'block' && own) {
       notice('Blocked!')
-      tone(530, 0.11)
+      sfx.block()
     } else if (e.type === 'pickup' && own) {
       notice(e.text === 'charge' ? 'Fast attacks!' : e.text === 'health' ? '+35 health' : '+45 energy')
-      tone(470, 0.14, 'sine', 0.04, 740)
-    } else if (e.type === 'mobility' && own) {
-      notice(e.text || 'Dodge', 0.65)
-      tone(210, 0.1, 'triangle', 0.03, 420)
+      sfx.pickup(e.text || 'energy')
+    } else if (e.type === 'mobility' && (own || near)) {
+      if (own) notice(e.text || 'Dodge', 0.65)
+      sfx.mobility(el, own ? 0 : pan, own ? 0.8 : 0.4 * level)
     } else if (e.type === 'lift' && near) {
-      tone(105, 0.24, 'triangle', own ? 0.05 : 0.02, 500)
+      sfx.boing(own ? 0 : pan, own ? 0.8 : 0.4 * level)
       if (own) notice(e.text || 'Lift', 0.5)
     } else if (own && e.type === 'slide') {
-      tone(185, 0.15, 'triangle', 0.031, 59)
+      sfx.slide()
     } else if (own && e.type === 'jump') {
-      tone(122, 0.075, 'sine', 0.026, 218)
+      sfx.jump(0, 0.7)
     } else if (own && e.type === 'land') {
-      tone(98, 0.085, 'triangle', 0.04, 44)
-    } else if (e.type === 'guard' && own) notice(styles[selection].guard, 0.62)
+      sfx.land(0, 0.7)
+    } else if (own && e.type === 'spawn' && match.time > 1) {
+      sfx.respawn()
+    } else if (e.type === 'guard' && own) {
+      notice(styles[selection].guard, 0.62)
+      sfx.guard()
+    }
   }
   match.events.length = 0
 }
@@ -623,6 +615,8 @@ function paintHUD() {
   const ult = Math.floor(a.ultimate)
   slots.surge.el.style.setProperty('--p', String(ult / 100))
   slots.surge.el.classList.toggle('ready', ult >= 100)
+  if (ult >= 100 && !surgeWasReady && alive) sfx.surgeReady()
+  surgeWasReady = ult >= 100
   slots.surge.el.title = 'Surge ' + ult + '%'
   const mid = $('.mid')
   mid.hidden = alive && match.time > noteUntil

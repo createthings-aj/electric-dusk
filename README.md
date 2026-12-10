@@ -1,6 +1,6 @@
-# Electric Dusk
+# Rift Riot
 
-[Play Electric Dusk](https://createthings-aj.github.io/electric-dusk/)
+[Play Rift Riot](https://createthings-aj.github.io/electric-dusk/)
 
 Pick Air, Water, Earth, or Fire and fight three bots in Transit Court. Reach eight knockouts or lead when the three-minute timer expires. The game runs in a desktop browser with WebGL 2, a keyboard, and a mouse.
 
