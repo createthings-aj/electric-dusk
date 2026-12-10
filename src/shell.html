@@ -396,6 +396,45 @@
       }
       @keyframes gate-bounce { 50% { transform: translateY(-6px) scale(1.03); } }
       @keyframes gate-pulse { 50% { transform: scale(1.05); } }
+
+      /* Menu and HUD motion (2.7): short fade + small move. Exits finish with the hidden attribute set (see uiHide in game.ts). */
+      @keyframes ui-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+      @keyframes ui-out { to { opacity: 0; transform: translateY(6px) scale(.99); } }
+      @keyframes ui-fade-in { from { opacity: 0; } }
+      @keyframes ui-fade-out { to { opacity: 0; } }
+      @keyframes feed-in { from { opacity: 0; transform: translateX(26px); } }
+      @keyframes row-in { from { opacity: 0; transform: translateX(-14px); } }
+      @keyframes ko-pop { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(.55); } 22% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1.12); } 40% { transform: translate(-50%, -50%) rotate(-4deg) scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -58%) rotate(-4deg) scale(1); } }
+      @keyframes ko-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+      @keyframes arc-fade { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+      #lobby:not([hidden]) { animation: ui-in .18s ease-out; }
+      #mapselect:not([hidden]) { animation: ui-fade-in .16s ease-out; }
+      #mapselect:not([hidden]) .overlay-inner { animation: ui-in .18s ease-out; }
+      #hud:not([hidden]) { animation: ui-fade-in .2s ease-out; }
+      #panel:not([hidden]) { animation: ui-fade-in .16s ease-out; }
+      #panel:not([hidden]) .sheet { animation: ui-in .18s ease-out; }
+      #lobby.ui-out, #panel.ui-out { animation: ui-out .16s ease-in forwards; pointer-events: none; }
+      #panel.ui-out .sheet { animation: none; }
+      .feed div.in { animation: feed-in .18s ease-out; }
+      #result .score-line { animation: row-in .18s ease-out backwards; }
+      #result .score-line:nth-child(2) { animation-delay: 40ms; }
+      #result .score-line:nth-child(3) { animation-delay: 80ms; }
+      #result .score-line:nth-child(4) { animation-delay: 120ms; }
+      #result .score-line:nth-child(n+5) { animation-delay: 160ms; }
+      #ko-banner { position: absolute; left: 50%; top: 30%; padding: 6px 26px; border-radius: 14px; background: #151724e6; box-shadow: 5px 5px 0 var(--shadow); font: italic 800 clamp(44px, 7vw, 84px)/1.05 var(--heading); text-transform: uppercase; white-space: nowrap; color: var(--c, #fff); animation: ko-pop .7s ease-out forwards; }
+      #ko-banner.down { --c: #c9cdd8; font-size: clamp(30px, 4.6vw, 54px); }
+      #dmg-arc { position: absolute; inset: 10px; opacity: 0; border-radius: 50%;
+        background: conic-gradient(from calc(var(--a, 0deg) - 38deg), transparent 0deg, #ff4a58 38deg, transparent 76deg, transparent 360deg);
+        -webkit-mask: radial-gradient(closest-side, transparent 91%, #000 93%, #000 98%, transparent 100%);
+        mask: radial-gradient(closest-side, transparent 91%, #000 93%, #000 98%, transparent 100%); filter: drop-shadow(0 0 8px #ff4a58); }
+      #dmg-arc.on { animation: arc-fade .5s ease-out; }
+      #dmg-arc.static { opacity: .9; }
+      /* Calmer camera: no movement, just a quick fade. */
+      body.calm #lobby:not([hidden]), body.calm #mapselect:not([hidden]) .overlay-inner, body.calm #panel:not([hidden]) .sheet { animation: ui-fade-in .09s linear; }
+      body.calm #lobby.ui-out, body.calm #panel.ui-out { animation: ui-fade-out .09s linear forwards; }
+      body.calm .feed div.in { animation: ui-fade-in .09s linear; }
+      body.calm #result .score-line { animation: ui-fade-in .09s linear backwards; }
+      body.calm #ko-banner { animation: ko-fade .7s linear forwards; transform: translate(-50%, -50%) rotate(-4deg); }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation: none !important; transition: none !important; }
       }
@@ -488,6 +527,8 @@
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg><b id="timer">3:00</b></span>
       </div>
       <div class="feed"></div>
+      <div id="dmg-arc" aria-hidden="true"></div>
+      <div id="ko-banner" role="status" hidden></div>
       <div class="reticle"></div>
       <div id="bearing" hidden aria-label="Incoming hit direction"></div>
       <div class="mid" hidden></div>

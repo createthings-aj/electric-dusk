@@ -27,6 +27,8 @@ import { renderer } from '../strike/court'
 const backdrop = new T.WebGLRenderTarget(4, 4, { depthBuffer: true })
 const screen = new T.Vector2()
 export const effectsQuality = { low: false }
+/** Decodes the next baked wave frame ahead of time; false once all are ready. Lets the menu do it while idle. */
+export const wavePrep = { next: () => false }
 let surfaceMesh
 export function renderRefraction(scene, camera) {
   if (!surfaceMesh) return
@@ -93,6 +95,12 @@ function surge() {
     g.computeVertexNormals()
     cache.set(f, g)
     return g
+  }
+  let ahead = 0
+  wavePrep.next = () => {
+    if (ahead > 64) return false
+    geometryFor(ahead++)
+    return true
   }
   const spray = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),

@@ -186,6 +186,7 @@ sens.oninput = () => {
 }
 function applySettings() {
   view.reduced = settings.motion
+  document.body.classList.toggle('calm', settings.motion)
   // The approved cel-shaded roster is the only artwork offered to players.
   view.setArtwork('roster')
   view.low = settings.low
@@ -239,6 +240,59 @@ function notice(msg: string, seconds = 1.2, big = false) {
   note = msg
   noteBig = big
   noteUntil = (match?.time || 0) + seconds
+}
+// ── Menu and HUD motion ────────────────────────────────────────────────────────
+// Entrances are CSS animations that play whenever [hidden] is removed. Exits keep the element visible for a
+// moment (non-interactive), then set hidden; a timer is the fallback if animationend never fires.
+const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const exits = new WeakMap<HTMLElement, number>()
+function uiShow(el: HTMLElement) {
+  clearTimeout(exits.get(el))
+  el.classList.remove('ui-out')
+  el.hidden = false
+}
+function uiHide(el: HTMLElement) {
+  if (el.hidden || el.classList.contains('ui-out')) return
+  const ms = noMotion() ? 0 : settings.motion ? 100 : 200
+  if (!ms) {
+    el.hidden = true
+    return
+  }
+  const done = () => {
+    clearTimeout(exits.get(el))
+    el.removeEventListener('animationend', done)
+    if (el.classList.contains('ui-out')) {
+      el.classList.remove('ui-out')
+      el.hidden = true
+    }
+  }
+  el.classList.add('ui-out')
+  el.addEventListener('animationend', done)
+  exits.set(el, window.setTimeout(done, ms))
+}
+let bannerTimer = 0
+function banner(text: string, color: string, down = false) {
+  const el = $('#ko-banner')
+  clearTimeout(bannerTimer)
+  el.hidden = true
+  el.textContent = text
+  el.style.setProperty('--c', color)
+  el.classList.toggle('down', down)
+  void el.offsetWidth
+  el.hidden = false
+  bannerTimer = window.setTimeout(() => (el.hidden = true), 720)
+}
+let arcTimer = 0
+function damageArc(deg: number) {
+  const el = $('#dmg-arc')
+  clearTimeout(arcTimer)
+  el.classList.remove('on', 'static')
+  el.style.setProperty('--a', deg.toFixed(1) + 'deg')
+  void el.offsetWidth
+  if (noMotion() || settings.motion) {
+    el.classList.add('static')
+    arcTimer = window.setTimeout(() => el.classList.remove('static'), 300)
+  } else el.classList.add('on')
 }
 // ── Online play ────────────────────────────────────────────────────────────────
 // The server runs the real match. This browser runs its own copy so your moves show at once:
@@ -345,8 +399,14 @@ function beginPlay() {
   feed.length = 0
   hud.inert = false
   state = 'live'
-  panel.hidden = lobby.hidden = true
-  hud.hidden = false
+  lobby.inert = true
+  uiHide(panel)
+  uiHide(lobby)
+  uiShow(hud)
+  clearTimeout(bannerTimer)
+  $('#ko-banner').hidden = true
+  $('#dmg-arc').classList.remove('on', 'static')
+  feedKey = ''
   $('.feed').replaceChildren()
   $('#cheer').hidden = true
   for (const id in slots) {
@@ -444,7 +504,7 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
   state = which
   stopPointer()
   acc = 0
-  panel.hidden = false
+  uiShow(panel)
   $('#help').hidden = which === 'result' || which === 'tutorialDone'
   $('#tutorial-summary').hidden = which !== 'tutorialDone'
   if (which === 'tutorialDone')
@@ -480,7 +540,7 @@ function resume() {
   }
   if (state === 'help') {
     state = 'lobby'
-    panel.hidden = true
+    uiHide(panel)
     lobby.inert = false
     $('#guide').focus()
     return
@@ -490,7 +550,7 @@ function resume() {
   duckMusic(1)
   hud.inert = false
   state = 'live'
-  panel.hidden = true
+  uiHide(panel)
   resetInput()
   prev = performance.now()
   acc = 0
@@ -500,8 +560,9 @@ function toLobby() {
   state = 'lobby'
   tutorial = null
   stopPointer()
+  panel.classList.remove('ui-out')
   panel.hidden = hud.hidden = true
-  lobby.hidden = false
+  uiShow(lobby)
   lobby.inert = false
   $('#start').focus()
   choose(selection)
@@ -653,7 +714,10 @@ function input() {
   )
   return c
 }
-const feed: { s: string; until: number }[] = []
+const feed: { s: string; until: number; k: number }[] = []
+let feedSeq = 0,
+  feedKey = '',
+  feedSeen = new Set<number>()
 function handleEvents() {
   for (const e of match.events) {
     if (net && !(e as { server?: boolean }).server && (e.who !== selection || e.type === 'frag')) continue
@@ -695,12 +759,15 @@ function handleEvents() {
     if (e.type === 'frag') {
       const tag = (id: number) => '<span style="color:' + styles[id].color + '">' + styles[id].name + '</span>'
       // A knockout by the map itself (no rival to credit) names the hazard instead.
-      feed.unshift({ s: e.who === e.other ? e.text + icons.ko + tag(e.other!) : tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4 })
+      feed.unshift({ s: e.who === e.other ? e.text + icons.ko + tag(e.other!) : tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4, k: ++feedSeq })
       feed.splice(3)
-      if (own) {
-        notice('KO! ' + styles[e.other!].name, 1.4, true)
+      if (own && e.other !== selection) {
+        banner('KO!', styles[e.other!].color)
         sfx.ko()
-      } else if (e.other === selection) sfx.knockedOut()
+      } else if (e.other === selection) {
+        banner('Knocked out', '#c9cdd8', true)
+        sfx.knockedOut()
+      }
     } else if (e.type === 'ultimate' && near) {
       notice(own ? 'Surge!' : styles[e.who].name + ' used Surge!', 1.2, own)
       sfx.surge(el, own ? 0 : pan, loud)
@@ -712,6 +779,7 @@ function handleEvents() {
       if (e.other === selection) {
         hurtUntil = match.time + 0.19
         hitFrom = Math.atan2(dx, dz)
+        if (match.me.hp > 0 && (dx || dz)) damageArc((((match.me.yaw - hitFrom) * 180) / Math.PI) % 360)
         sfx.hurt(pan)
       }
     } else if (e.type === 'cast' && near) {
@@ -821,7 +889,13 @@ function paintHUD() {
   if (!bearing.hidden) bearing.style.transform = 'translate(-50%,-50%) rotate(' + (a.yaw - hitFrom) + 'rad)'
   $('.hurt').style.opacity = !settings.motion && match.time < hurtUntil ? '.55' : '0'
   const items = feed.filter((x) => x.until > match.time)
-  $('.feed').innerHTML = items.map((x) => '<div>' + x.s + '</div>').join('')
+  const key = items.map((x) => x.k).join()
+  if (key !== feedKey) {
+    feedKey = key
+    $('.feed').innerHTML = items.map((x) => '<div' + (feedSeen.has(x.k) ? '' : ' class="in"') + '>' + x.s + '</div>').join('')
+    items.forEach((x) => feedSeen.add(x.k))
+    if (feedSeen.size > 40) feedSeen = new Set(items.map((x) => x.k))
+  }
   const b = $('.mini-board')
   b.hidden = !keys.has('Tab')
   if (!b.hidden) {

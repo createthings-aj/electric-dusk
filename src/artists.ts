@@ -4,6 +4,7 @@ import { waterIllustration } from './celWater'
 import { locomotion } from './locomotion'
 import { outlineView } from './celSculpt'
 import { shardBurst } from './vfx'
+import { springBones, springSpecs } from './springBones'
 import { rockWallPool } from './earthWall'
 import { defenceArt } from './defenceArt'
 import * as T from 'three'
@@ -12,6 +13,7 @@ import { scene, camera, renderer, updateTurbine } from './art/strike/court'
 import { showArena, updateArena } from './art/strike/arenas'
 import { effectsQuality, waveReady } from './art/breaker/elements'
 import { makeFX, renderRefraction } from './art/reach/elements'
+import { wavePrep } from './art/breaker/elements'
 import fighter0 from './art/breaker/fighter-0.bin'
 import fighter1 from './art/breaker/fighter-1.bin'
 import fighter2 from './art/breaker/fighter-2.bin'
@@ -159,7 +161,8 @@ export async function loadFighter(file: string, i: number) {
   })
   const hips = joint('Hips'), restHips = hips.position.clone(), sampledHips = restHips.clone()
   const hands = [joint('Hand_L'), joint('Hand_R')]
-  return { root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
+  const springs = springBones(suit, springSpecs[i], new Set(pose.map((p) => p.bone)))
+  return { springs, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
@@ -262,6 +265,7 @@ const elementShards = [
 const flashTint = elementShards.map((c) => new T.Color(c[1]).lerp(new T.Color('#ffffff'), 0.55))
 /** How long a knocked-out fighter stays on screen: a white pop, then it shrinks into its shards. */
 const KO_TIME = 0.36
+const still = new T.Vector3()
 /** Smooth noise for camera shake: a few incommensurate sines, in -1..1. */
 const wobble = (t: number, k: number) => (Math.sin(t * 37.1 + k * 11) * 0.5 + Math.sin(t * 23.3 + k * 5) * 0.3 + Math.sin(t * 61.7 + k * 2) * 0.2)
 const drawWall = rockWallPool(scene)
@@ -325,6 +329,10 @@ export class ArenaView {
     this.rigs = rigs
     this.setArtwork(this.artStyle)
     this.resize()
+    // Decode Water's baked wave a couple of frames at a time while the menu is idle,
+    // so the first Tidal Sweep in a match doesn't stall while it decodes.
+    const prep = () => { if (wavePrep.next() && wavePrep.next()) setTimeout(prep, 30) }
+    setTimeout(prep, 500)
   }
   resize() {
     effectsQuality.low = this.low
@@ -357,6 +365,7 @@ export class ArenaView {
       r.hips.position.copy(r.restHips)
       r.sampledHips.copy(r.restHips)
       if (!this.reduced) breathe(r, i, t, 1)
+      r.springs.update(0, still, true)
       r.shadow.position.set(0, 0.012, 7.2)
     }
     for (const p of pickupModels) p.group.visible = p.plate.visible = false
@@ -405,6 +414,11 @@ export class ArenaView {
   /** Camera shake: trauma rises on impacts and decays; the shake is trauma squared (Eiserloh, GDC 2016). */
   private trauma = 0
   private shardTime = 0
+  /** Game time since the last frame, clamped; drives render-only motion. */
+  private frameStep = 0
+  /** Follow-through per fighter: smoothed velocity and turn rate, and the current lean and roll. */
+  private follow = [0, 1, 2, 3].map(() => ({ vel: new T.Vector3(), yaw: 0, turn: 0, lean: 0, roll: 0 }))
+  private frameTime = 0
   render(match: Match, gameTime: number, dt: number, alpha: number) {
     showArena(map)
     syncPickups()
@@ -423,6 +437,8 @@ export class ArenaView {
       this.trauma = 0
       shards.clear()
     }
+    this.frameStep = Math.min(0.1, Math.max(0, gameTime - this.frameTime))
+    this.frameTime = gameTime
     this.feel(match, gameTime)
     this.stanceEye += (targetEye - this.stanceEye) * (1 - Math.exp(-dt * 17))
     const eye = this.stanceEye
@@ -577,6 +593,12 @@ export class ArenaView {
       }
       const hit = Math.max(0, a.flash / 0.15)
       if (!own) ch.rotateX(-0.22 * hit)
+      if (!own && r.root.visible) this.followThrough(r, a, i, recover, fading)
+      if (!own && r.root.visible) {
+        // Secondary motion last, on top of the finished pose.
+        r.root.updateMatrixWorld(true)
+        r.springs.update(this.frameStep, a.hp > 0 ? a.vel : still, a.hp <= 0 && !fading)
+      }
       const material = r.suit.material as T.MeshStandardMaterial
       if (material.emissive) material.emissive.setRGB(hit * 0.48, hit * 0.28, hit * 0.13)
       const flash = material.userData.flash as { value: T.Vector4 } | undefined
@@ -656,6 +678,50 @@ export class ArenaView {
     shards.update(this.reduced ? step * 1.6 : step)
     renderRefraction(scene, camera)
     renderer.render(scene, camera)
+  }
+  /**
+   * Follow-through (render only): the chest leans into speeding up and back when braking, the body rolls into
+   * turns, and rivals squash a little on landing. Capped at 8 degrees, eased in and out, and scaled by
+   * \`recover\`, so it fades to nothing while a signature clip plays.
+   */
+  private followThrough(r: Artist, a: Fighter, i: number, recover: number, fading: boolean) {
+    const f = this.follow[i], dt = this.frameStep
+    if (dt <= 0) return
+    if (a.hp <= 0 || a.p.distanceToSquared(r.root.position) > 4) {
+      f.vel.copy(a.vel)
+      f.yaw = a.yaw
+      f.turn = f.lean = f.roll = 0
+    }
+    // Acceleration from a velocity smoothed over ~0.1 s (ignores the vertical: jumps are not a lean).
+    const k = 1 - Math.exp(-dt / 0.1)
+    const ax = (a.vel.x - f.vel.x) / 0.1, az = (a.vel.z - f.vel.z) / 0.1
+    f.vel.lerp(a.vel, k)
+    let dy = a.yaw - f.yaw
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy))
+    f.yaw = a.yaw
+    f.turn += (dy / dt - f.turn) * (1 - Math.exp(-dt / 0.08))
+    const sin = Math.sin(a.yaw), cos = Math.cos(a.yaw)
+    const ahead = ax * sin + az * cos
+    const speed = Math.hypot(a.vel.x, a.vel.z)
+    const ground = a.ground ? 1 : 0.4
+    const leanTo = 0.14 * Math.tanh(ahead / 45) * ground
+    // Centripetal pull in a turn: speed times turn rate, toward the inside.
+    const rollTo = -0.12 * Math.tanh((speed * f.turn) / 30) * ground
+    const ease = 1 - Math.exp(-dt / 0.07)
+    f.lean += (leanTo - f.lean) * ease
+    f.roll += (rollTo - f.roll) * ease
+    const amount = this.reduced ? 0.5 * recover : recover
+    const ch = r.bones[8]
+    ch.rotateX(-f.lean * amount) // negative X tips this rig's chest forward
+    r.root.rotateZ(f.roll * amount)
+    // Landing squash: up to 6% for 150 ms, volume kept.
+    if (!fading && a.ground && a.landingAge < 0.15 && a.landingLoad > 0.2) {
+      const q = 0.06 * Math.min(1, a.landingLoad) * Math.sin(Math.PI * (a.landingAge / 0.15)) * recover
+      r.root.scale.y *= 1 - q
+      const w = 1 / Math.sqrt(1 - q)
+      r.root.scale.x *= w
+      r.root.scale.z *= w
+    }
   }
   private warmed = false
   /**
