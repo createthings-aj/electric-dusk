@@ -731,6 +731,25 @@ check('no fighter stays inside level or Earth geometry during a full bot match',
   }
   assert(worst*rules.step<0.75,'inside geometry for '+(worst*rules.step).toFixed(2)+' s')
 })
+check('bots recover within a second when a wall or stair blocks their route',()=>{
+  // Seed 12 on Rookie used to hold Earth against the stair side for over two seconds.
+  const m=new Match(0,0,anchors,180,8,12)
+  m.player=99
+  const still=[0,0,0,0],last=m.fighters.map(a=>a.p.clone())
+  let worst=0
+  while(!m.ended){
+    m.tick(empty())
+    m.events.length=0
+    for(const a of m.fighters){
+      const wants=Math.hypot(a.wish.x,a.wish.z)>.3 || a.travel.lengthSq()>.09
+      const moving=a.p.distanceTo(last[a.id])>.004
+      last[a.id].copy(a.p)
+      still[a.id]=a.hp>0 && wants && !moving && !a.cast && a.guard<=0 ? still[a.id]+1 : 0
+      worst=Math.max(worst,still[a.id])
+    }
+  }
+  assert(worst*rules.step<1,'blocked for '+(worst*rules.step).toFixed(2)+' s')
+})
 check('Fire can kick once per flare, retains its second charge and cannot kick from a dodge',()=>{
   for(const dodge of [true,false]){
     const m=setup(3),a=m.me;a.p.set(10.60,0,6.4);a.yaw=.16

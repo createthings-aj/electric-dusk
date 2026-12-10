@@ -143,6 +143,9 @@ export class Fighter {
   retrySupply = 0
   goal = v()
   stuck = 0
+  unstickUntil = 0
+  blockedTime = 0
+  blockedAt = v()
   lastPos = v()
   liftTime = 0
   jumpQueued = 0
@@ -979,7 +982,7 @@ export class Match {
       intent.sprint=true;intent.mobility=false
       const foe=this.fighters[a.target]
       intent.jump=a.id===0 && !!foe && foe.p.distanceTo(a.p)<3 && this.time>=a.retreatUntil
-    }else if(a.surfaceGoal && !a.cast && !intent.signature){
+    }else if(a.surfaceGoal && !a.cast && !intent.signature && this.time >= a.unstickUntil){
       const f=faceAt(a.surfaceGoal,a.p.x,a.p.z)
       if(f && f.distance<4.4){
         const tangent=f.nz*a.surfaceExit.x-f.nx*a.surfaceExit.z
@@ -1037,6 +1040,15 @@ export class Match {
   }
   bot(a: Fighter, dt: number): Input {
     a.brain -= dt
+    // Notice a blocked push between decisions instead of waiting out slow reactions.
+    const pushing = a.travel.lengthSq() > .09 && !a.cast && a.guard <= 0 && this.time >= a.unstickUntil
+    a.blockedTime = pushing && a.p.distanceTo(a.blockedAt) < .004 ? a.blockedTime + dt : 0
+    a.blockedAt.copy(a.p)
+    if (a.blockedTime > .4) {
+      a.brain = 0
+      a.stuck = Math.max(a.stuck, 1)
+      a.blockedTime = 0
+    }
     const diff = difficulties[this.difficulty]
     if (a.brain <= 0) {
       a.brain = diff.reaction * (0.85 + this.rand() * 0.48)
@@ -1160,10 +1172,14 @@ export class Match {
       c.jump = a.ground && (best < 0.7 || (!a.cast && !c.slide && !c.guard && distance > 8 && visible && this.rand() < (a.id === 0 ? 0.26 : 0.08)))
       if (a.lastPos.distanceTo(a.p) < 0.14 && distance > 2) a.stuck++
       else a.stuck = 0
-      if (a.stuck > 2) {
+      if (a.stuck > 1) {
+        // Back off at an angle and hop. Alternate sides so a corner cannot catch the same escape twice.
         c.jump = true
-        c.x = a.id % 2 ? 1 : -1
-        c.z = 0.45
+        c.x = (a.id + a.stuck) % 2 ? 1 : -1
+        c.z = a.stuck > 3 ? -0.6 : 0.45
+        c.mobility = c.slide = false
+        a.unstickUntil = this.time + 0.45
+        a.nextSurfaceRun = Math.max(a.nextSurfaceRun, this.time + 1.2)
       }
       if (escaping && this.time < a.breakawayUntil) {
         c.x = walk.dot(right)
@@ -1173,7 +1189,8 @@ export class Match {
         c.slide = !c.mobility && !c.dodge && a.ground && a.vel.lengthSq()>35
       }
       a.travel.copy(forward).multiplyScalar(c.z).addScaledVector(right, c.x)
-      this.planTraversal(a,c,target,walk,visible && !supply,escaping,distance)
+      if (this.time < a.unstickUntil) a.surfaceGoal = undefined
+      else this.planTraversal(a,c,target,walk,visible && !supply,escaping,distance)
       a.lastPos.copy(a.p)
     }
     const intent = {...a.wish}
@@ -1209,8 +1226,11 @@ export class Match {
     // Keep the planned path in world space while the fighter turns to track a duel.
     // A grounded bot sets its feet briefly for contact, then resumes the route.
     const plant = this.time>=a.breakawayUntil && a.ground && a.cast && Math.abs(a.cast.age - S[a.id].release) < 0.18 ? 0.17 : 1
+    const repress = intent.mobility && a.mobilityHeld && a.mobilityCD <= 0 && a.dash <= 0 &&
+      !a.ride && !a.glide && !a.rail && (a.id !== 3 || a.flareCharges > 0)
     return {
       ...intent,
+      mobility: intent.mobility && !repress,
       x: (-forward.z * path.x + forward.x * path.z) * plant,
       z: forward.dot(path) * plant,
       quick: aligned && !showingStrike && intent.quick && a.burstWait <= 0,

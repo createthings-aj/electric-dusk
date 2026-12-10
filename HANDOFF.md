@@ -15,7 +15,9 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 
 **Trap fixes (follow-up the same evening, owner-approved):** a folding Earth ramp now lifts anyone standing in its path onto its surface, and fighters already overlapping a wall or ramp step can always walk out of it. Step-ups now check headroom. Earth raises a wall only where the folded ramp (1.86 m) plus a fighter's height fits under any ceiling, so walls are refused under the Freight viaduct and the low deck. Respawn points avoid ramp steps as well as walls. Across 24 bot matches, the worst time spent inside geometry fell from 3.7 s to 0.5 s; Earth raises about 15% fewer walls because the low-ceiling spots are now refused. Three regression tests were added (61 checks).
 
-Remaining audit issues await the owner's decision: bots can hug walls when their stuck recovery is overridden; Earth's signature can be cast in mid-air; Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
+**Stuck-bot fixes (owner-approved):** bots notice a blocked push within 0.4 s instead of waiting out several decisions, then back off at an angle and hop, alternating sides; wall routes are paused briefly so steering cannot cancel the hop. A held power-move press is released for one tick when it could fire, so bots no longer lose a press that landed while the move was unavailable. A ground waypoint with no route now heads for the goal instead of the bot's own cell. Across 36 bot matches, pushes lasting over 1 s fell from 9 to 0 (worst 2.1 s to 0.6 s). Bots use power moves about 5% more often; total knockouts were about 6% lower in that sample. One regression test was added (62 checks).
+
+Remaining audit issues await the owner's decision: Earth's signature can be cast in mid-air; Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
 
 ## Start here
 

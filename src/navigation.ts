@@ -51,6 +51,8 @@ export function groundWaypoint(from: Vector3, to: Vector3) {
     if (fields.size >= 32) fields.delete(fields.keys().next().value!)
     fields.set(end, field)
   }
+  // No ground route from here (for example, standing on a platform): head straight for the goal.
+  if (field[start] < 0) return to
   let cur = start
   for (let k = 0; k < 2; k++) {
     const best = [cur - 1, cur + 1, cur - stride, cur + stride].find(
