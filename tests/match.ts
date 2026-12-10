@@ -689,6 +689,48 @@ check('Earth folds its own facing wall into shared climbable cover',()=>{
   for(let n=0;n<72;n++){m.move(guest,{...empty(),z:1},rules.step);peak=Math.max(peak,guest.p.y)}
   assert(peak>1.8 && guest.p.x>ramp.x+1.8)
 })
+check('a folding Earth ramp lifts a bystander onto it and never holds them in place',()=>{
+  const m=setup(2),a=m.me;a.p.set(-2,0,24);a.yaw=Math.PI/2
+  m.bot=()=>empty()
+  m.actions(a,{...empty(),guard:true})
+  const w=m.walls[0],guest=m.fighters[0]
+  guest.p.set(w.x+1.0,0,w.z+0.6)
+  for(let n=0;n<15;n++)m.tick(empty())
+  m.tick({...empty(),mobility:true,z:1})
+  for(let n=0;n<20;n++)m.tick(empty())
+  assert(w.ramp)
+  for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const start=guest.p.clone()
+    for(let n=0;n<30;n++)m.move(guest,{...empty(),x,z},rules.step)
+    assert(guest.p.distanceTo(start)>0.5,'bystander moved '+guest.p.distanceTo(start).toFixed(3)+' toward '+x+','+z)
+  }
+})
+check('Earth only raises a wall where its ramp leaves head height below a ceiling',()=>{
+  // On the Freight deck (y=3) the rail viaduct overhangs the north side only.
+  for(const [yaw,expected] of [[Math.PI,0],[0,1]]){
+    const m=setup(2),a=m.me
+    m.bot=()=>empty()
+    a.p.set(17.5,3,-6);a.yaw=yaw;a.ground=true
+    m.actions(a,{...empty(),guard:true})
+    assert.equal(m.walls.length,expected,'facing '+yaw)
+  }
+})
+check('no fighter stays inside level or Earth geometry during a full bot match',()=>{
+  const m=new Match(0,0,anchors,180,8,13)
+  m.player=99
+  const run=[0,0,0,0]
+  let worst=0
+  while(!m.ended){
+    m.tick(empty())
+    m.events.length=0
+    for(const a of m.fighters){
+      const inside=a.hp>0 && m.geo.some(b=>contains(b,a.p.x,a.p.z,.25) && a.p.y<b.top-.25 && a.p.y+1.62>b.base+.05)
+      run[a.id]=inside?run[a.id]+1:0
+      worst=Math.max(worst,run[a.id])
+    }
+  }
+  assert(worst*rules.step<0.75,'inside geometry for '+(worst*rules.step).toFixed(2)+' s')
+})
 check('Fire can kick once per flare, retains its second charge and cannot kick from a dodge',()=>{
   for(const dodge of [true,false]){
     const m=setup(3),a=m.me;a.p.set(10.60,0,6.4);a.yaw=.16

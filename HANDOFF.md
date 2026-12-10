@@ -13,7 +13,9 @@ The owner asked to remove redundant information and make the game more stylized 
 
 Validated: Playwright Chromium and WebKit completed all six practice steps for each fighter, a real match (HUD slots, super, map and scores), pause/resume, a 1280 × 620 viewport and the WebGL-unavailable message, with no console errors. Firefox remains excluded.
 
-An audit on the same day found gameplay issues that were not changed in this pass and await the owner's decision: Earth's ramp fold and ramps under ceilings can trap fighters for seconds; bots can hug walls when their stuck recovery is overridden; Earth's signature can be cast in mid-air; Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
+**Trap fixes (follow-up the same evening, owner-approved):** a folding Earth ramp now lifts anyone standing in its path onto its surface, and fighters already overlapping a wall or ramp step can always walk out of it. Step-ups now check headroom. Earth raises a wall only where the folded ramp (1.86 m) plus a fighter's height fits under any ceiling, so walls are refused under the Freight viaduct and the low deck. Respawn points avoid ramp steps as well as walls. Across 24 bot matches, the worst time spent inside geometry fell from 3.7 s to 0.5 s; Earth raises about 15% fewer walls because the low-ceiling spots are now refused. Three regression tests were added (61 checks).
+
+Remaining audit issues await the owner's decision: bots can hug walls when their stuck recovery is overridden; Earth's signature can be cast in mid-air; Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
 
 ## Start here
 

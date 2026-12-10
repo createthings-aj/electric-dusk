@@ -244,7 +244,7 @@ export class Match {
   }
   respawn(a: Fighter) {
     const others = this.fighters.filter((b) => b !== a && b.hp > 0)
-    const sites = spawns.filter((p) => !this.walls.some((w) => contains(w, p[0], p[1], 0.45)))
+    const sites = spawns.filter((p) => !this.cover.some((w) => contains(w, p[0], p[1], 0.45)))
     const p = (sites.length ? sites : spawns)
       .map((p) => ({
         p,
@@ -493,6 +493,9 @@ export class Match {
       height = a.sliding > 0 ? 1.05 : R.height
     const launchingRamp = a.id===2 && a.vaultFX>0 && a.vel.y>0
       ? this.walls.find(w=>w.ramp && w.ramp.age<.20 && w.owner===a.id)?.ramp : undefined
+    // Temporary geometry can appear around a fighter. Never let it hold them in place.
+    const overlapping = (b: Solid) => contains(b, a.p.x, a.p.z, R.radius) && a.p.y < b.top - 0.018 && a.p.y + height > b.base + 0.015
+    const enclosing = this.walls.length ? this.cover.filter(overlapping) : []
     for (const k of ['x', 'z'] as const) {
       const prev = a.p[k],
         bound = k === 'x' ? bounds.x : bounds.z
@@ -501,12 +504,14 @@ export class Match {
         blocked = false
       for (const b of colliders) {
         if (
+          enclosing.includes(b) ||
           !contains(b, a.p.x, a.p.z, R.radius) ||
           a.p.y >= b.top - 0.018 ||
           a.p.y + height <= b.base + 0.015
         )
           continue
-        if ((a.ground && b.top - a.p.y < .24) || (launchingRamp?.steps.includes(b) && b.top-a.p.y < .46))
+        if (((a.ground && b.top - a.p.y < .24) || (launchingRamp?.steps.includes(b) && b.top-a.p.y < .46)) &&
+          !colliders.some(c => c.base > a.p.y + 0.1 && c.base < b.top + height && c.top > b.top && contains(c, a.p.x, a.p.z, R.radius)))
           step = Math.max(step, b.top)
         else {
           blocked = true
@@ -681,10 +686,15 @@ export class Match {
           life: R.wallLife,
           owner: a.id,
         }
+        // The folded ramp reaches about 1.9 m either side of the wall and 1.86 m up; leave head height above it.
+        const footprint = { ...wall, w: wall.w + (side ? 0 : 4), d: wall.d + (side ? 4 : 0) }
+        const headroom = wall.base + 1.86 + R.height + 0.1
         if (
           !this.fighters.some(
             (b) => b.hp > 0 && b.p.y < wall.base + 2.45 && b.p.y + R.height > wall.base && contains(wall, b.p.x, b.p.z, R.radius),
-          )
+          ) &&
+          !solids.some((b) => b.base > wall.base + 0.3 && b.base < headroom &&
+            Math.abs(b.x - footprint.x) < (b.w + footprint.w) / 2 && Math.abs(b.z - footprint.z) < (b.d + footprint.d) / 2)
         ) {
           this.walls = this.walls.filter(w => w.owner !== a.id)
           this.walls.push(wall)
@@ -1222,6 +1232,16 @@ export class Match {
     for(const wall of this.walls) if(wall.ramp && wall.ramp.age<.16) {
       wall.ramp.age+=dt
       foldRamp(wall.ramp,wall.ramp.age/.16)
+      for (const f of this.fighters) {
+        if (f.hp <= 0) continue
+        let lift = -Infinity
+        for (const step of wall.ramp.steps)
+          if (contains(step, f.p.x, f.p.z, R.radius) && f.p.y < step.top && f.p.y + R.height > step.base) lift = Math.max(lift, step.top)
+        if (lift > f.p.y && lift - f.p.y <= 2.5) {
+          f.p.y = lift
+          f.vel.y = Math.max(f.vel.y, 0)
+        }
+      }
     }
     this.ice = this.ice.filter(tile => (tile.life -= dt) > 0)
     for (const p of this.pickups) p.wait = Math.max(0, p.wait - dt)
