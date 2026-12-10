@@ -19,7 +19,9 @@ Validated: Playwright Chromium and WebKit completed all six practice steps for e
 
 **Earth footing fix (owner-approved):** Fault Stomp and Earth's Surge now need ground contact, as Shale Ridge already did and as the bots already played. A press up to 150 ms before landing still fires on touchdown through the input buffer. The Super slot shows "Land" while Earth is airborne, and Earth's practice step says to stand on the ground first. The vent-to-bridge route test now has Earth strike on the stride before the jump (63 checks).
 
-Remaining audit issues await the owner's decision: Water's bot signature winds up far faster than the others (Water topped 30 of 60 bot soak matches); and the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
+**Water bot balance (owner-approved):** Tidal Sweep's authored windup (0.3 s) is unchanged, and so is the player's Water. A Water bot now holds still and faces its target before Tidal Sweep or Surge: 0.55 s on Easy, 0.45 s on Normal, 0.35 s on Hard (`waterStrikeSet` in `src/sim.ts`). In 36 bot matches, Water's wins (ties counted) fell from 23 to 16 and its kill/death ratio from 1.53 to 1.15. Air is now 1.31, Earth 0.89 and Fire 0.72; Fire was already the weakest. Tidal Sweep knockouts fell from 97 to 42 while Undertow Whip rose from 92 to 128. One test was added (64 checks).
+
+Remaining audit issue awaiting the owner's decision: the game script is 12.6 MB (8.7 MB compressed), mostly Water wave data, so the first load is slow.
 
 ## Start here
 

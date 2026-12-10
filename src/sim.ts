@@ -8,6 +8,8 @@ import { beginTechnique, stepTechniques, type Technique } from './techniques'
 import waterFrames from './water-hit.json'
 const sideSteps = new Set<Solid>([...exchangeSteps, ...cargoSteps, ...signalSteps])
 const v = (x = 0, y = 0, z = 0) => new Vec(x, y, z)
+// Seconds a Water bot holds still, facing its target, before Tidal Sweep or Surge (Rookie, Street, Expert).
+const waterStrikeSet = [0.55, 0.45, 0.35]
 const axis = (yaw: number) => v(Math.sin(yaw), 0, Math.cos(yaw))
 export const facing = (yaw: number, pitch: number) =>
   v(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
@@ -145,6 +147,7 @@ export class Fighter {
   stuck = 0
   unstickUntil = 0
   blockedTime = 0
+  strikeSet = 0
   blockedAt = v()
   lastPos = v()
   liftTime = 0
@@ -1227,7 +1230,19 @@ export class Match {
       a.p.distanceTo(target.p)<S[a.id].range+.28 && this.protectedLine(a,target)
     // Keep the planned path in world space while the fighter turns to track a duel.
     // A grounded bot sets its feet briefly for contact, then resumes the route.
-    const plant = this.time>=a.breakawayUntil && a.ground && a.cast && Math.abs(a.cast.age - S[a.id].release) < 0.18 ? 0.17 : 1
+    let plant = this.time>=a.breakawayUntil && a.ground && a.cast && Math.abs(a.cast.age - S[a.id].release) < 0.18 ? 0.17 : 1
+    // Tidal Sweep breaks 0.3 s after the cast begins, far sooner than the other signatures.
+    // A Water bot squares up first so rivals and players can read the strike and answer it.
+    let signature = aligned && (intent.signature || passingStrike || (intercept && !intent.guard))
+    let ultimate = aligned && intent.ultimate
+    if (a.id === 1 && !a.cast) {
+      const wants = signature || ultimate
+      a.strikeSet = wants ? a.strikeSet + dt : 0
+      if (wants && a.strikeSet < waterStrikeSet[this.difficulty]) {
+        signature = ultimate = false
+        plant = Math.min(plant, 0.3)
+      }
+    } else a.strikeSet = 0
     const repress = intent.mobility && a.mobilityHeld && a.mobilityCD <= 0 && a.dash <= 0 &&
       !a.ride && !a.glide && !a.rail && (a.id !== 3 || a.flareCharges > 0)
     return {
@@ -1237,8 +1252,8 @@ export class Match {
       z: forward.dot(path) * plant,
       quick: aligned && !showingStrike && intent.quick && a.burstWait <= 0,
       melee: aligned && intent.melee,
-      signature: aligned && (intent.signature || passingStrike || (intercept && !intent.guard)),
-      ultimate: aligned && intent.ultimate,
+      signature,
+      ultimate,
     }
 
   }

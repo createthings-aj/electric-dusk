@@ -768,6 +768,23 @@ check('Earth needs footing for Fault Stomp and Surge, like Shale Ridge',()=>{
     assert(a.cast,kind+' after landing')
   }
 })
+check('Water bots square up before Tidal Sweep so the short windup can be read',()=>{
+  const m=new Match(0,1,anchors,180,8,4242)
+  m.player=99
+  const water=m.fighters[1]
+  let held=0,casts=0
+  while(!m.ended && m.time<120){
+    const before=water.strikeSet
+    m.tick(empty())
+    for(const e of m.events) if(e.type==='cast' && e.who===1){
+      casts++
+      assert(before>=0.45-rules.step*1.5,'Water cast after only '+before.toFixed(2)+' s of set-up')
+    }
+    m.events.length=0
+    if(water.strikeSet>0 && !water.cast) held++
+  }
+  assert(casts>3 && held>0,'Water still casts ('+casts+')')
+})
 check('Fire can kick once per flare, retains its second charge and cannot kick from a dodge',()=>{
   for(const dodge of [true,false]){
     const m=setup(3),a=m.me;a.p.set(10.60,0,6.4);a.yaw=.16
