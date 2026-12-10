@@ -1,6 +1,6 @@
 # Rift Riot multiplayer plan
 
-Status: proposal (December 9, 2026). Nothing in it is built yet. The decisions the owner needs to make are listed at the end.
+Status: approved direction (December 9, 2026). The owner chose **Cloudflare** for hosting (they have an account) and a **4-player cap**, and asked for a mode order modelled on other games and for new map themes. Nothing is built yet.
 
 ## 1. Where the game stands today
 
@@ -50,7 +50,7 @@ An authoritative server avoids all three problems. The cost is a small server.
 - **Server CPU:** one match is one `Match` ticking 90 times a second with bot AI for empty seats, well under 1 ms per tick. One small server process can host dozens of rooms.
 - **Client:** prediction replays at most about 20 ticks (around 220 ms of ping) of one fighter per snapshot. That costs little next to rendering.
 
-## 3. Hosting (owner decision)
+## 3. Hosting: Cloudflare (decided)
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -58,7 +58,7 @@ An authoritative server avoids all three problems. The cost is a small server.
 | Colyseus or a plain Node `ws` server on Fly.io or Railway | A conventional game server with rooms and matchmaking built in. | It is always on and needs a region per continent for good ping. Roughly $5–20 a month. |
 | PartyKit | A very easy room API. | It now runs on Cloudflare, so it is the same platform with an extra layer. |
 
-Creating any account and choosing a paid plan is up to the owner. No account, key or service will be set up without a clear go-ahead.
+The owner has a Cloudflare account. Deploying needs `wrangler login` (the owner signs in in their own browser) and Durable Objects, which need the Workers Paid plan. Turning on the paid plan is the owner's call, made in the Cloudflare dashboard. Phases 0 and 1 need neither: they run locally.
 
 ## 4. Lobby and matchmaking
 - **Play online → Quick match:** joins any open room of the chosen mode in the nearest region. The match starts at 2+ humans after a 20 s countdown, or at once when full. **Bots fill the empty seats**, which keeps rooms full at low player counts.
@@ -67,26 +67,41 @@ Creating any account and choosing a paid plan is up to the owner. No account, ke
 - **Reconnect:** a player who drops has 20 s to rejoin. Meanwhile a bot plays their fighter, and the player takes it back on rejoining.
 - **Fighter picks:** duplicate elements are allowed in Free-for-all. Teams modes pick one element per seat, so a team cannot stack.
 
-## 5. Game modes
+## 5. Game modes, in launch order
 
-| Mode | Players | Rules | Why |
-|---|---|---|---|
-| **Riot (Free-for-all)**, the existing mode | 2–4, bots fill | First to 8 KOs or most KOs at 3:00 | Already balanced and tested; launches first. |
-| **Duos** | 2v2 | Team KOs, first to 12. No friendly fire, but allies can ride each other's walls and ice. | Co-op plays to the elements: Earth walls, Water ice, Air lifts. |
-| **Rift Control** | 2–4 or 2v2 | A capture zone moves around the map every 45 s. Standing in it alone scores; KOs only reset the zone. First to 100. | Rewards mobility and Surge timing over pure trading. It needs a zone object and a HUD ring, little new code. |
-| **Duel** (private rooms only) | 1v1 | Best of 3 rounds, first to 3 KOs each. | For competitive friends and for testing balance. |
+The order follows what has worked for other small-arena games:
+- **Launch with one queue, then add modes as a rotation.** Brawl Stars and Splatoon show a few modes at a time on a timer instead of a long list. A young game has few players, and every extra queue splits them and lengthens waits. Rift Riot starts with one Quick match queue. From Phase 3 a **Featured mode** rotates every few hours beside the always-on Riot queue.
+- **Free-for-all first.** In Smash and Brawlhalla, casual free-for-all is the default and the mode new players learn on. It also tests the netcode with the fewest new rules.
+- **2v2 second.** Brawlhalla's 2v2 is one of its most-played queues. Playing with a friend is the strongest reason to come back, and the elements already combine: Earth walls, Water ice, Air lifts.
+- **An objective mode third.** Splatoon's Splat Zones, Overwatch's Control and Brawl Stars' Hot Zone give players who lose fights another way to win, which keeps matches close and less one-sided.
+- **1v1 last.** A ranked or competitive 1v1 only pays off once there are enough players to match evenly, as it did in fighting games after their casual launch.
+
+| # | Mode | Players | Rules | Ships in |
+|---|---|---|---|---|
+| 1 | **Riot** (free-for-all, the existing mode) | 4, bots fill | First to 8 KOs, or most KOs at 3:00 | Phase 2 |
+| 2 | **Tag Team** (2v2) | 2v2 | First team to 12 KOs. No friendly fire; allies can use each other's walls, ice and lifts. Queue with a friend by room code. | Phase 3 |
+| 3 | **Rift Control** (moving zone) | 2v2 or 4 FFA | A zone opens somewhere new every 40 s. Holding it uncontested scores; first to 100. KOs only clear the zone. | Phase 3, as the first Featured mode |
+| 4 | **Duel** (1v1) | 1v1 | Best of 3 rounds, first to 3 KOs each round. Private rooms first, a ranked queue later. | Phase 5 |
+
+The cap stays at **4 players** in every mode, as decided: the balance, spawn lanes and map sizes are built for it.
 
 The sim changes needed: a `mode` field on `Match`, a team id on `Fighter`, a friendly-fire check where hits are applied, and a zone object for Rift Control. The bot AI needs a few lines to prefer enemies and, in Rift Control, the zone.
 
 ## 6. Three new maps
 
-The first step is the `MapDef` refactor described below. Each map then gets its own solids, spawns, pickups and nav grid, its own site plan for Tab, and an art pass in the existing cel style. Each map should give a different element the edge, so no element dominates every map.
+Every map keeps the dusk-and-neon street look and the 4-player size of Signal Works. Each has **one signature event**, like the moving pieces in Splatoon and Fortnite maps, so the map changes as the match goes on. Each also gives a different element the edge, so no fighter is best everywhere.
 
-1. **Tidebreak Docks.** Container stacks and gantry cranes on a flooded pier at dusk, with shallow water lanes that slow everyone except Water. Long sightlines down the quay and tight lanes between containers. **Favours Water and Air.**
-2. **Skyline Relay.** Three rooftops at different heights, joined by rails, gaps and lift vents, with neon billboards as cover. A fall sends you back to spawn with a short respawn. Very vertical. **Favours Air; Earth's ramps become shortcuts.**
-3. **Foundry Underpass.** A molten-metal works under the overpass: conveyor floors that push you, furnace vents that flare on a timer (an `Hazard` type already exists), and heavy pillars. Close quarters. **Favours Fire and Earth.**
+1. **Monsoon Market.** A night market on stilts over a flooded canal in a typhoon. Paper lanterns, tarp awnings you can bounce off, noodle stalls as cover, and a footbridge across the middle.
+   - **Event: the Surge Tide.** Every 60 s the canal rises for 15 s and floods the lower lanes. Water fighters ride it faster; everyone else wades and heads for the rooftops.
+   - **Favours Water and Air.**
+2. **Broadcast Peak.** The roof of a TV mast above the city. There are three tiers of rooftop with antenna rails to grind, and giant hologram billboards that rotate and act as moving cover. Falling off the edge counts as a KO for whoever last hit you.
+   - **Event: Prime Time.** At 2:00 and 1:00 a spotlight sweeps the roof, and a fighter in it gains Surge twice as fast.
+   - **Favours Air; Earth's ramps become shortcuts between tiers.**
+3. **Last Train Depot.** An abandoned subway terminal turned into an underground fight club, with platforms, tracks, a shuttered ticket hall and a glowing forge where the old maintenance shop was. Close quarters and heavy pillars. It echoes the train that already runs over Signal Works.
+   - **Event: the Express.** About every 45 s a warning horn sounds, platform lights flash, and a ghost train runs down the centre track. It knocks back anyone on the rails, which makes a KO for whoever last hit them.
+   - **Favours Fire and Earth.**
 
-The current map, **Signal Works**, stays the default and the balance reference.
+**Signal Works** stays the default map and the balance reference. Maps join the rotation one per release, in Phase 4. The plan is to ship Last Train Depot first, since its tight layout is the quickest to balance with bots.
 
 **`MapDef` refactor (Phase 0):** `level.ts` and `district.ts` export a `MapDef = { id, name, bounds, solids, spawns, spawnLanes, supplies, pads, steps, hazards, art }`. `Match` takes the MapDef in its constructor. The nav grid is built per map and cached. The renderer loads each map's art and models lazily, so the first download does not grow. The 64 sim checks run against every map.
 
@@ -99,7 +114,7 @@ Each phase is tested in Chromium and WebKit and shipped on its own.
 | **0. Groundwork** (offline, no server) | The `MapDef` refactor; `tick(inputs[])` with an input per fighter; `mode` and teams on `Match`; snapshot encode/decode, unit-tested by round-tripping a whole match. | All 64 sim checks still pass byte-for-byte on Signal Works. Offline play looks identical. |
 | **1. Local netcode harness** | A Node server that runs rooms, plus a lag/jitter/loss simulator (0–300 ms, 0–5% loss). Two headless browsers play a scripted match. | Prediction error under 5 cm at 150 ms ping. No double or missing events. Bandwidth matches the estimate above. |
 | **2. Online Riot (FFA)** | Hosting deployed. Quick match and private rooms with codes and links. Bots fill seats; reconnect works. HUD ping indicator. | A live 4-player test on mixed browsers and a phone. Reconnect test. |
-| **3. Duos and Rift Control** | Team colours, ally outlines, zone visuals, scoring and bot behaviour. | Bot-only soak tests in each mode. |
+| **3. Tag Team, Rift Control and the Featured rotation** | Team colours, ally outlines, zone visuals, scoring and bot behaviour. | Bot-only soak tests in each mode. |
 | **4. Maps 1–3** | One map per release: geometry, nav, art, site plan, balance pass. | Sim checks per map. Bots finish matches without getting stuck. Frame rate on a mid-range laptop. |
 | **5. Polish** | Region selection, rematch vote, Duel, spectating a room, basic abuse limits (input rate caps, server-side cooldown checks). | Load test: 50 bot-driven rooms on one host. |
 
@@ -109,8 +124,10 @@ Each phase is tested in Chromium and WebKit and shipped on its own.
 - **Cheating:** the server is authoritative over damage, cooldowns, energy and position, so clients only send inputs. Speed hacks become impossible. Aim-assist cheats remain possible, as in any browser game.
 - **Cost growth:** Durable Objects bill per request and duration. At the recommended host, a 3-minute 4-player match is roughly 0.1 cents.
 
-## 9. Owner decisions needed
-1. **Hosting:** Cloudflare (recommended), Fly.io, or something else. You create the account.
-2. **Launch modes:** Riot first, then Duos and Rift Control (recommended), or a different order.
-3. **Maps:** keep or change the three themes and names above.
-4. **Player cap:** stay at 4 (recommended, since balance and the maps are sized for it) or raise it to 6.
+## 9. Decisions
+
+Decided by the owner: Cloudflare hosting, a 4-player cap. The mode order and map themes above are proposals the owner asked for.
+
+Still the owner's call:
+1. Approving the mode order and map names above, or changing them.
+2. Turning on Workers Paid for Durable Objects before Phase 2. Phases 0 and 1 don't need it.
