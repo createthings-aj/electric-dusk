@@ -311,12 +311,15 @@ let net: null | {
   snaps: number
   /** When inputs last went out (frame time, ms). */
   sentAt: number
+  /** Test hook: [fighter, metres] for each correction a snapshot made. */
+  corrections: [number, number][]
 } = null
 const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
   if (!loaded) return
   const mine = msg.slots.find((s: Slot) => s.id === playerId)
   if (!mine) return
+  for (let i = 0; i < 4; i++) view.clearCorrection(i)
   choose(mine.fighter)
   showMap(mapById(msg.map))
   match = new Match(mine.fighter, 1, onlineAnchors, rules.seconds, rules.limit, msg.seed)
@@ -324,7 +327,7 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
     match.humans.add(s.fighter)
     match.inputs[s.fighter] = empty()
   }
-  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0 }
+  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0, corrections: [] }
   beginPlay()
 }
 function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
@@ -334,6 +337,8 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
     events = match.events.splice(0)
   let yaw = me.yaw,
     pitch = me.pitch
+  // Where this browser had each fighter, to blend the correction out on screen (render only).
+  const before = match.fighters.map((f) => [f.p.x, f.p.y, f.p.z, f.hp > 0 ? 1 : 0])
   applyMatch(match, msg.s!)
   net.k = msg.k
   net.a = msg.a
@@ -351,6 +356,15 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
   }
   match.me.yaw = yaw
   match.me.pitch = pitch
+  match.fighters.forEach((f, i) => {
+    const [x, y, z, alive] = before[i]
+    const dx = x - f.p.x, dy = y - f.p.y, dz = z - f.p.z
+    if (!dx && !dy && !dz) return
+    if (alive && f.hp > 0) net!.corrections.push([i, Math.hypot(dx, dy, dz)])
+    // Knockouts and respawns are shown as they are.
+    if (!alive || f.hp <= 0) view.clearCorrection(i)
+    else view.correct(i, dx, dy, dz)
+  })
   // Replayed ticks repeat effects already shown; keep what was waiting, then add what the server saw.
   match.events.length = 0
   match.events.push(...events)
@@ -361,8 +375,10 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
 // Test hook: ?nettest exposes the online state to browser checks.
 if (new URLSearchParams(location.search).has('nettest'))
   (window as unknown as Record<string, unknown>).riftNet = () => net && {
-    me: match.player, humans: [...match.humans], seq: net.seq, k: net.k, a: net.a, snaps: net.snaps, pending: net.pending.length,
+    me: match.player, humans: [...match.humans], corrections: net.corrections.slice(-4000), seq: net.seq, k: net.k, a: net.a, snaps: net.snaps, pending: net.pending.length,
     fighters: match.fighters.map((f) => ({ x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, pitch: f.pitch, hp: f.hp, score: f.score })), time: match.time, remaining: match.remaining,
+    offsets: view.drawOffsets.map((o) => o.toArray()), correctionCount: net.corrections.length,
+    drawn: view.rigs.map((r) => [r.root.position.x, r.root.position.y, r.root.position.z]), eye: view.eye(),
   }
 function endOnline() {
   if (!net) return

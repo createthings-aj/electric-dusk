@@ -234,3 +234,10 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Checks: npm test 75; tools/audit/net.cjs at 0, 80 and 160 ms lag: one whole snapshot then deltas, 18 snapshots and 30 input messages a second, views agree, no new console errors (the favicon 404 is also on the live site). No sim file changed.
 - Next in 3.1: smoothing (rivals from a ~110 ms interpolation buffer, own corrections blended out over ~150 ms).
 
+## 3.1 Snapshot diet, part 2: smoothing (2026-12-10, deployed)
+- Measured with tools/audit/net.cjs: prediction is exact almost all the time (median and 95th-percentile correction 0). Real corrections are rare (about 10-25 per 15 s), mostly bots reacting to humans, 0.1-1.5 m (up to 2.5 m at 160 ms lag). Before this change each one was a one-frame pop.
+- ArenaView.correct / clearCorrection (artists.ts): a correction becomes a draw offset that glides out on a smoothstep ease over max(150 ms, 0.26 s per metre), so no frame moves more than about 10 cm. It applies to the camera (own) and to rivals' bodies and shadows. Knockouts, respawns and moves over 2.5 m are shown as they are. Render only; the sim never sees it.
+- Not done, by decision: the planned 110 ms interpolation buffer for rivals. Corrections are too rare to justify drawing every rival in the past, and it would separate rivals' bodies from their attack effects. Revisit if real players report rival rubber-banding at high ping.
+- net.cjs now reports correction sizes (own, human rivals, bots) and the largest glide step (observed 0.096 m at 80 ms lag).
+- Checks: npm test 75, poses unchanged, offline real matches in Chromium and WebKit with no errors, net.cjs at 0/80/160 ms. No sim file changed.
+

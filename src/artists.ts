@@ -21,6 +21,7 @@ import fighter1 from './art/breaker/fighter-1.bin'
 import fighter2 from './art/breaker/fighter-2.bin'
 import fighter3 from './art/breaker/fighter-3.bin'
 import { inflate } from './art/breaker/waveData'
+const ZERO = new T.Vector3()
 const files = [fighter0, fighter1, fighter2, fighter3]
 import { styles as S, rules, kits } from './tuning'
 import { createTechniqueArt } from './techniqueArt'
@@ -290,6 +291,26 @@ const emberPools = Array.from({ length: 4 }, () => {
 })
 export class ArenaView {
   rigs: Artist[] = []
+  /** Online only: where each fighter was drawn minus where a server correction put it. Drawing adds it and it
+   * eases out over 150 ms or more, so corrections glide instead of jumping. The sim never sees it. */
+  drawOffsets = [vec(), vec(), vec(), vec()]
+  private glideFrom = [vec(), vec(), vec(), vec()]
+  private glideAge = [1, 1, 1, 1]
+  private glideTime = [0.15, 0.15, 0.15, 0.15]
+  /** A snapshot moved fighter i by -(dx, dy, dz): keep drawing it where it was, then glide over. */
+  correct(i: number, dx: number, dy: number, dz: number) {
+    const o = this.glideFrom[i].copy(this.drawOffsets[i])
+    o.x += dx; o.y += dy; o.z += dz
+    this.glideAge[i] = 0
+    // At least 150 ms, longer for big corrections, so no frame moves more than about 10 cm (smoothstep peaks at 1.5x).
+    this.glideTime[i] = Math.max(0.15, o.length() * 0.26)
+    // Respawns and long teleports are shown as they are.
+    if (o.lengthSq() > 2.5 * 2.5) this.clearCorrection(i)
+    else this.drawOffsets[i].copy(o)
+  }
+  clearCorrection(i: number) {
+    this.glideFrom[i].set(0, 0, 0); this.drawOffsets[i].set(0, 0, 0); this.glideAge[i] = 1
+  }
   low = false
   reduced = false
   selected = 0
@@ -438,6 +459,8 @@ export class ArenaView {
   /** Follow-through per fighter: smoothed velocity and turn rate, and the current lean and roll. */
   private follow = [0, 1, 2, 3].map(() => ({ vel: new T.Vector3(), yaw: 0, turn: 0, lean: 0, roll: 0 }))
   private frameTime = 0
+  /** Camera position (test hook). */
+  eye() { return camera.position.toArray() }
   render(match: Match, gameTime: number, dt: number, alpha: number) {
     showArena(map)
     syncPickups()
@@ -472,7 +495,14 @@ export class ArenaView {
       78 + (this.reduced ? 0 : Math.min(4, Math.max(0, Math.hypot(me.vel.x, me.vel.z) - kits[me.id].walk) * 0.8))
     camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 9))
     camera.updateProjectionMatrix()
-    camera.position.lerpVectors(me.previousP, me.p, alpha).y += eye + bob + me.stairOffset - compression
+    // Corrections glide out on a smoothstep ease.
+    for (let i = 0; i < 4; i++) {
+      if (this.glideAge[i] >= 1) continue
+      this.glideAge[i] = Math.min(1, this.glideAge[i] + dt / this.glideTime[i])
+      const t = this.glideAge[i]
+      this.drawOffsets[i].copy(this.glideFrom[i]).multiplyScalar(1 - t * t * (3 - 2 * t))
+    }
+    camera.position.lerpVectors(me.previousP, me.p, alpha).add(this.drawOffsets[match.player] ?? ZERO).y += eye + bob + me.stairOffset - compression
     const look = facing(me.yaw, me.pitch)
     camera.lookAt(camera.position.clone().add(look))
     if (me.hp <= 0) {
@@ -493,7 +523,7 @@ export class ArenaView {
       const a = match.fighters[i],
         own = i === match.player,
         cast = a.cast,
-        position = vec().lerpVectors(a.previousP, a.p, alpha)
+        position = vec().lerpVectors(a.previousP, a.p, alpha).add(this.drawOffsets[i])
       const koAge = gameTime - this.koAt[i]
       const fading = a.hp <= 0 && !own && koAge < KO_TIME
       r.root.visible = a.hp > 0 || fading

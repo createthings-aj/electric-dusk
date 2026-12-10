@@ -54,6 +54,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
       if (a && b) gaps.push(Math.max(...a.fighters.map((f, i) => Math.hypot(f.x - b.fighters[i].x, f.z - b.fighters[i].z))))
       if (Math.random() < 0.3) await guest.page.keyboard.press('Space')
     }
+    // On-screen jumps: sample drawn positions every frame for 10 s and take the second difference
+    // (a steady walk or turn gives ~0; a correction shows as a spike). Respawns (moves over 3 m) are skipped.
+    const jumps = async (page) => page.evaluate(() => new Promise((done) => {
+      const seen = [], offs = []; const t0 = performance.now()
+      const grab = () => { const n = window.riftNet(); if (n) { seen.push([...n.drawn.filter((_, i) => i !== n.me), n.fighters[n.me].hp > 0 ? n.eye : null]); offs.push([n.correctionCount, n.offsets]) } if (performance.now() - t0 < 10000) requestAnimationFrame(grab); else done({ seen, offs }) }
+      requestAnimationFrame(grab)
+    })).then(({ seen, offs }) => {
+      // Correction glide: the largest frame-to-frame change of a drawn offset on frames without a new correction.
+      let glide = 0, glides = 0
+      for (let t = 1; t < offs.length; t++) if (offs[t][0] === offs[t - 1][0]) offs[t][1].forEach((o, i) => {
+        const p = offs[t - 1][1][i], d = Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2])
+        if (d > 1e-6) glides++
+        glide = Math.max(glide, d)
+      })
+      let rival = 0, own = 0, over = 0
+      for (let t = 2; t < seen.length; t++) seen[t].forEach((p, i) => {
+        const a = seen[t - 1][i], b = seen[t - 2][i]
+        if (!p || !a || !b) return // own view while knocked out
+        if (Math.hypot(p[0] - a[0], p[2] - a[2]) > 3 || Math.hypot(a[0] - b[0], a[2] - b[2]) > 3) return
+        const j = Math.hypot(p[0] - 2 * a[0] + b[0], p[1] - 2 * a[1] + b[1], p[2] - 2 * a[2] + b[2])
+        if (i === seen[t].length - 1) own = Math.max(own, j); else rival = Math.max(rival, j)
+        if (j > 0.1) over++
+      })
+      return { glideStepMax: +glide.toFixed(3), glideFrames: glides, frames: seen.length, rivalMax: +rival.toFixed(3), ownMax: +own.toFixed(3), spikesOver10cm: over }
+    })
+    await Promise.all([host.page.evaluate(() => window.riftNet()), guest.page.evaluate(() => window.riftNet())])
+    const [jh, jg] = await Promise.all([jumps(host.page), jumps(guest.page)])
+    const corr = async (page) => page.evaluate(() => { const n = window.riftNet(); return { me: n.me, humans: n.humans, c: n.corrections } }).then(({ me, humans, c }) => {
+      const pick = (f) => c.filter(([i, d]) => f(i) && d > 1e-4 && d < 2.5).map(([, d]) => d).sort((x, y) => x - y)
+      const sum = (v) => v.length ? { nonzero: v.length, p50: +v[v.length >> 1].toFixed(3), p95: +v[Math.floor(v.length * 0.95)].toFixed(3), max: +v[v.length - 1].toFixed(3) } : null
+      return { own: sum(pick((i) => i === me)), humanRivals: sum(pick((i) => i !== me && humans.includes(i))), bots: sum(pick((i) => i !== me && !humans.includes(i))) }
+    })
+    const [ch, cg] = await Promise.all([corr(host.page), corr(guest.page)])
     const [a, b] = await Promise.all([host.page.evaluate(() => window.riftNet()), guest.page.evaluate(() => window.riftNet())])
     const secs = (frames.last - frames.first) / 1000
     console.log(JSON.stringify({
@@ -63,6 +96,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
       viewGapMedian: +gaps.sort((x, y) => x - y)[gaps.length >> 1]?.toFixed(3), viewGapMax: +Math.max(...gaps).toFixed(3),
       moved: a.fighters[a.me] && b.fighters[b.me] ? [a.fighters[a.me].x, b.fighters[b.me].x].map((x) => +x.toFixed(2)) : null,
       missing,
+      jumps: { host: jh, guest: jg },
+      corrections: { host: ch, guest: cg },
       errors: { host: host.logs.filter((l) => !/WebGL|GPU|AudioContext/.test(l)), guest: guest.logs.filter((l) => !/WebGL|GPU|AudioContext/.test(l)) },
     }, null, 1))
     await host.browser.close(); await guest.browser.close()
