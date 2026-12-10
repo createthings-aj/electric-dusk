@@ -67,8 +67,20 @@ FORM = [
 ]
 
 
+# Melody options for Turbo Groove, auditioned side by side: python music/funk.py turbo_groove:A
+OPTIONS = {
+    'A': dict(arp='mg_poly'),  # a sixteenth-note arpeggio on the chords
+    'B': dict(lead_patch='smooth_lead',  # a slow, falling minor lead in the hooks
+              hook=[(0, 0, 12, 6), (0, 6, 10, 2), (0, 8, 7, 8), (1, 0, 5, 4), (1, 4, 3, 4), (1, 8, 0, 8)]),
+    'C': dict(lead_patch='notched_saws', arp='mg_poly',  # a clipped call-and-response riff, arpeggio under the peak
+              hook=[(0, 0, 12, 1), (0, 3, 15, 1), (0, 6, 12, 1), (0, 8, 10, 2), (0, 11, 7, 1), (0, 14, 10, 2),
+                    (1, 0, 7, 3), (1, 6, 5, 1), (1, 8, 3, 4)], arp_peak_only=True),
+}
+
+
 def write(key):
-    S = SONGS[key]
+    key, _, option = key.partition(':')
+    S = dict(SONGS[key], **OPTIONS.get(option, {}))
     bars = sum(b for _, b, _ in FORM)
     song = Song(S['title'], bars=bars, tempo=S['tempo'], meter=(4, 4), tail_seconds=6, performance={'version': 2},
                 config=os.environ.get('MUSIC_SKILL_CONFIG'))
@@ -111,6 +123,9 @@ def write(key):
     lead = None if not S['lead_patch'] else song.part('lead', 'melody', engine='surge', surge={'preset': S['lead_patch']}, keys=(52, 96), performance={'swing': sw},
                      mix={'level_dbfs': -16, 'highpass': 220, 'reverb_db': -17, 'saturate': 0.15,
                           'delay': {'beats': 0.75, 'feedback': 0.3, 'send_db': -17, 'ping_pong': True, 'highpass': 500, 'lowpass': 7000}})
+    arp = None if not S.get('arp') else song.part('arp', 'countermelody', engine='surge', surge={'preset': S['arp']}, keys=(48, 88),
+                    performance={'swing': sw}, mix={'level_dbfs': -25, 'highpass': 300, 'reverb_db': -18, 'pan': 0.3, 'duck': duck,
+                    'delay': {'beats': 0.75, 'feedback': 0.25, 'send_db': -20, 'ping_pong': True, 'highpass': 600}})
     riser = song.part('riser', 'effect', engine='synth', synth={'preset': 'noise_riser'}, keys=(48, 84),
                       mix={'level_dbfs': -16, 'level_mode': 'peak', 'highpass': 250, 'reverb_db': -18})
 
@@ -189,14 +204,11 @@ def write(key):
                 kit.note(bar, beat(st), HAT, 0.25, velocity=(92 if st % 4 == 0 else 70) if busy else 66)
         if in_sec % 4 == 0:
             kit.note(bar, 1, CRASH, 2, velocity=124 if in_sec == 0 else 108)
-        if last:  # 32nd-note snare and tom roll into the next section (and back into bar 1)
+        if last and (bar % 16 == 0 or bar == bars):  # a 32nd-note roll every 16 bars and back into bar 1
             fill = [SNARE, SNARE, TOM_HI, TOM_HI, TOM_MID, TOM_MID, TOM_LO, SNARE]
             for i, st in enumerate(range(8, 16)):
                 kit.note(bar, beat(st), fill[i], 0.125, velocity=96 + i * 4)
                 kit.note(bar, beat(st) + 0.125, SNARE, 0.125, velocity=88 + i * 5)
-        elif in_sec % 4 == 3 and ident != 'drop':  # a short snare stutter every fourth bar
-            for i, st in enumerate((14, 15)):
-                kit.note(bar, beat(st) + 0.125, SNARE, 0.125, velocity=96 + i * 10)
 
     for bar in range(1, bars + 1):
         ident = section(bar)
@@ -297,6 +309,16 @@ def write(key):
         if horny and ident == 'drop' and in_sec == 0:
             horns.chord(bar, 1, sorted(p + 12 if p + 12 <= 86 else p for p in voicing[:3]), 1, velocity=124)
 
+        # ── arpeggio: up and down the chord in sixteenths ──
+        if arp and ident in ('groove', 'hook', 'hook2', 'outro') and (peak or not S.get('arp_peak_only')):
+            tones_up = sorted(voicing) + [sorted(voicing)[0] + 12]
+            order = list(range(len(tones_up))) + list(range(len(tones_up) - 2, 0, -1))
+            for st in range(16):
+                p = tones_up[order[st % len(order)]] + (12 if peak else 0)
+                while p > 86:
+                    p -= 12
+                arp.note(bar, beat(st), p, 0.2, velocity=(96 if st % 4 == 0 else 74) + (8 if peak else 0))
+
         # ── lead hook (two bars, played four times per hook section) ──
         if ident in ('hook', 'hook2'):
             half = in_sec % 2
@@ -319,7 +341,7 @@ def write(key):
     song.project['loop'] = {'start_bar': 0}
     song.project['style'] = {'primary': 'jazz/funk'}
     song.project['association'] = {'none': 'the owner set the brief: three intense, fast funk battle loops for the game Rift Riot'}
-    out = HERE / key
+    out = HERE / (key + ('_' + option if option else ''))
     out.mkdir(exist_ok=True)
     song.save(out / 'song.json')
     print('wrote', out / 'song.json', bars, 'bars')
