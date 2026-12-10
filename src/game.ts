@@ -278,8 +278,9 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
   $('#continue').hidden = which === 'result'
   $('#again').hidden = which !== 'result'
   $('#restart').hidden = which !== 'paused'
+  $('#restart').textContent = tutorial ? 'Restart practice' : 'Restart match'
   $('#back').hidden = which === 'help'
-  $('#continue').textContent = which === 'help' ? 'Back to fighter select' : which === 'tutorialDone' ? 'Start match' : 'Resume match'
+  $('#continue').textContent = which === 'help' ? 'Back to fighter select' : which === 'tutorialDone' ? 'Start match' : tutorial ? 'Resume practice' : 'Resume match'
   $('#panel-title').textContent = which === 'help' ? 'Controls & settings'
     : which === 'paused' ? (tutorial ? 'Practice paused' : 'Match paused')
     : which === 'tutorialDone' ? styles[selection].name + ' ready for battle' : outcome()
