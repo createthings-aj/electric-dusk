@@ -1,11 +1,12 @@
 import { maskedHead, maskPalette } from './celHeads'
 import * as T from 'three'
+import { glove, gloves } from './celGloves'
 import { celSculpt, retint, ring } from './celSculpt'
 import { waterFace, waterTrousers, waterVisor } from './waterTailoring'
 
 // Measurements are in the design rig's bind-space units, 35 mm per unit.
 export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=false) {
-  const sculpt=celSculpt(suit,refined),{add,bind,ell,box,pipe,loft,finish,setPattern,setZone,setWarp}=sculpt
+  const sculpt=celSculpt(suit,refined),{add,bind,ell,box,pipe,loft,finish,setPattern,setZone,setWarp,setHang}=sculpt
   const ink='#211e32', cloth='#373246', fold='#554a60', light='#827385', sole='#fff1db', white='#ffefdc'
   const aqua='#0bb9bf', bright='#45e9df', deep='#08727e', skin='#bf8055', lip='#894843', hair='#282331'
   const head=48.25
@@ -85,6 +86,7 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
     const side=s===1?'L':'R',x=s*5.23,armY=40.6
     setPattern(2,'#35d6cf')
     setWarp(v=>{if(v.y<18){const t=(18-v.y)/18,k=1+.62*t*t;v.x=x+(v.x-x)*k;v.z*=k}if(v.y<6)v.y=Math.max(.45,v.y-.32*v.z*(6-v.y)/6)})
+    setHang({bone:'Hem_'+side,parent:'Shin_'+side,from:['Thigh_'+side,'Shin_'+side],pivot:[x,10,0],top:10,bottom:2.5})
     if (refined) waterTrousers(s,(g:T.BufferGeometry,c:string,...r:unknown[])=>add(g,sea(c),...r),(p:number[][],r:number,c:string)=>pipe(p,r,sea(c)),bind)
     else {
     bind('Thigh_'+side)
@@ -100,6 +102,7 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
     }
     setPattern(0)
     setWarp(null)
+    setHang(null)
     bind('Foot_'+side)
     setZone({at:[x,0,1.2],scale:[1.5,1.65,1.42]})
     loft([[.12,x,1.05,2.19,4.19],[.56,x,1.26,2.47,4.55],[1.05,x,1.32,2.46,4.58]],ink)
@@ -128,12 +131,7 @@ export function waterIllustration(suit:T.SkinnedMesh,refined:boolean,masked=fals
     for(const u of [-1,1])pipe([[s*13.1,armY-.15,2.56*u],[s*14.6,armY-.78,2.75*u],[s*15.45,armY-1.63,2.86*u]],.12,deep)
     bind('Hand_'+side)
     setZone({at:[s*19.6,armY,0],scale:[1.45,1.45,1.45]})
-    ell([s*21.0,armY,0],[1.78,.65,1.46],skin)
-    for(let j=0;j<5;j++){const thumb=j===4,z=thumb?1.48:1.42-j*.94,x0=thumb?20.43:22.17,L=[2.65,2.91,2.50,1.97,1.95][j]
-      bind(['Index','Middle','Ring','Little','Thumb'][j]+'_'+side)
-      const end=[s*(x0+L),armY-.29,z+(thumb?1.55:(1.3-j)*.29)]
-      pipe([[s*x0,armY,z],[s*(x0+L*.55),armY-.06,z+(thumb?1.0:0)],end],thumb?.38:.34,skin);ell(end,[.34,.32,.33],skin)
-    }
+    glove(sculpt,side,s,19.62,armY,1,gloves[1])
     setZone(null)
   }
   return masked?maskPalette(finish(),1):finish()

@@ -16,6 +16,8 @@ export function ring(cx:number,cy:number,cz:number,rx:number,rz:number,n=16){
 const FACET=.2
 /** Drawing-buffer height in pixels, shared by every fighter outline so ink keeps a steady on-screen width. */
 export const outlineView={value:720}
+/** Rim light shared by every fighter: rgb from the map's sky, a its strength. Set per map in court.ts. */
+export const celRim={value:new T.Vector4(1,.86,.8,.3)}
 /** Ink width in pixels at gameplay distance; up close the authored width (5.5 mm) is wider and wins. */
 const INK_PX=1.7
 /** Garment patterns, drawn in the shader from bind-space position: 1 wind streaks, 2 ripples, 3 strata, 4 flames. */
@@ -32,6 +34,31 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   /** Reshapes what is added next, in design units (flares, raked hems, huge collars). null ends it. */
   const setWarp=(w:((v:T.Vector3)=>void)|null)=>{warp=w}
   const skeleton=suit.skeleton
+  /**
+   * Adds a bone for secondary motion as a child of \`parent\`, at \`pivot\` (design units, bind space), with no
+   * rotation of its own. Its inverse bind matrix follows from the parent's, so at rest it changes nothing.
+   * The clips never animate it; src/springBones.ts does. Returns its index (an existing bone of that name is reused).
+   */
+  const addBone=(name:string,parent:string,pivot:number[])=>{
+    const found=skeleton.bones.findIndex(b=>b.name===name)
+    if(found>=0)return found
+    const pi=skeleton.bones.findIndex(b=>b.name===parent);if(pi<0)throw Error(parent)
+    const at=new T.Vector3(...pivot).multiplyScalar(.035).applyMatrix4(suit.bindMatrix).applyMatrix4(skeleton.boneInverses[pi])
+    const b=new T.Bone();b.name=name;b.position.copy(at);skeleton.bones[pi].add(b)
+    skeleton.bones.push(b)
+    skeleton.boneInverses.push(new T.Matrix4().makeTranslation(-at.x,-at.y,-at.z).multiply(skeleton.boneInverses[pi]))
+    skeleton.boneMatrices=new Float32Array(skeleton.bones.length*16)
+    skeleton.boneTexture?.dispose();skeleton.boneTexture=null
+    return skeleton.bones.length-1
+  }
+  let hang:{bone:number,from:number[],top:number,bottom:number}|null=null
+  /**
+   * What is added next keeps its shape, but below \`top\` its weight passes gradually from the \`from\` bones to a
+   * new bone hung at \`pivot\`, all of it by \`bottom\` (design-unit heights): the root stays put and the end swings.
+   */
+  const setHang=(h:{bone:string,parent:string,from:string[],pivot:number[],top:number,bottom:number}|null)=>{
+    hang=h&&{bone:addBone(h.bone,h.parent,h.pivot),from:h.from.map(n=>skeleton.bones.findIndex(b=>b.name===n)),top:h.top,bottom:h.bottom}
+  }
   let bone=0
   const bind=(name:string)=>{bone=skeleton.bones.findIndex(b=>b.name===name);if(bone<0)throw Error(name)}
   const chest=skeleton.bones.findIndex(b=>b.name==='Chest'), head=skeleton.bones.findIndex(b=>b.name==='Head')
@@ -62,6 +89,17 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
         const t=T.MathUtils.smoothstep(y,refined?10.7:12,refined?17.5:16.2)
         joints.push(thigh,shin,0,0);weights.push(t,1-t,0,0)
       }else{joints.push(bone,0,0,0);weights.push(1,0,0,0)}
+      if(hang){
+        const t=1-T.MathUtils.smoothstep(y,hang.bottom,hang.top),o=joints.length-4
+        let moved=0
+        if(t>0)for(let k=0;k<4;k++)if(hang.from.includes(joints[o+k])&&weights[o+k]>0){const w=weights[o+k]*t;weights[o+k]-=w;moved+=w}
+        if(moved>0){
+          let slot=-1
+          for(let k=0;k<4;k++)if(weights[o+k]===0){slot=k;break}
+          if(slot<0){let k=0;for(let j=1;j<4;j++)if(weights[o+j]<weights[o+k])k=j;slot=k;moved+=weights[o+k]}
+          joints[o+slot]=hang.bone;weights[o+slot]=moved
+        }
+      }
     }
     for(let i=0;i<(flat.index?.count??p.count);i++)indices.push(offset+(flat.index?flat.index.getX(i):i))
     g.dispose()
@@ -91,7 +129,7 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();add(g,col)
   }
   function finish(){
-  const geometry=new T.BufferGeometry()
+  let geometry=new T.BufferGeometry()
   for(const [name,data,size] of [['position',positions,3],['normal',normals,3],['color',colors,3],['skinWeight',weights,4],['celPattern',patterns,4]] as const)geometry.setAttribute(name,new T.Float32BufferAttribute(data,size))
   geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4));geometry.setIndex(indices)
   // Ink follows normals averaged across hard edges, so the outline stays closed at box corners and creases.
@@ -99,19 +137,55 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   for(let i=0;i<positions.length/3;i++){const k=key(i),n=sum.get(k)??[0,0,0];n[0]+=normals[i*3];n[1]+=normals[i*3+1];n[2]+=normals[i*3+2];sum.set(k,n)}
   for(let i=0;i<positions.length/3;i++){const n=sum.get(key(i))!,l=Math.hypot(n[0],n[1],n[2])||1;edge[i*3]=n[0]/l;edge[i*3+1]=n[1]/l;edge[i*3+2]=n[2]/l}
   geometry.setAttribute('celEdge',new T.Float32BufferAttribute(edge,3))
+  // Flat shading baked per triangle: every triangle gets its own three vertices and its true face normal,
+  // facing the same way as the smooth normals it replaces. Screen-space derivatives (the old way) are
+  // computed over 2x2 pixel blocks, so pixels along triangle edges took a neighbour's light and speckled.
+  // Two triangles that make one four-sided panel share a normal, so a panel reads as one flat face
+  // instead of a zig-zag of half-lit triangles.
+  geometry=geometry.toNonIndexed()
+  {
+    const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal') as T.BufferAttribute,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),s=new T.Vector3()
+    const count=p.count/3,face=new Float32Array(count*3)
+    for(let t=0;t<count;t++){
+      const i=t*3
+      a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2)
+      const f=c.sub(b).cross(a.sub(b)).normalize()
+      s.set(0,0,0);for(let k=0;k<3;k++)s.add(a.fromBufferAttribute(n,i+k))
+      if(f.dot(s)<0)f.negate()
+      if(!f.lengthSq())f.copy(s).normalize()
+      face[i]=f.x;face[i+1]=f.y;face[i+2]=f.z
+    }
+    // Panels: consecutive triangles that share an edge of the original mesh and are nearly coplanar.
+    for(let t=0;t<count;t++){
+      let pair=-1
+      if(t+1<count){
+        let shared=0
+        for(let x=0;x<3;x++)for(let y=0;y<3;y++)if(indices[t*3+x]===indices[t*3+3+y])shared++
+        const d=face[t*3]*face[t*3+3]+face[t*3+1]*face[t*3+4]+face[t*3+2]*face[t*3+5]
+        if(shared===2&&d>.82)pair=t+1
+      }
+      for(const q of pair<0?[t]:[t,pair]){
+        s.set(face[t*3],face[t*3+1],face[t*3+2])
+        if(pair>=0)s.add(a.set(face[pair*3],face[pair*3+1],face[pair*3+2])).normalize()
+        for(let k=0;k<3;k++)n.setXYZ(q*3+k,s.x,s.y,s.z)
+      }
+      if(pair>=0)t++
+    }
+    geometry.setIndex([...Array(p.count).keys()])
+  }
   const material=new T.MeshBasicMaterial({vertexColors:true})
   /** Hit flash: rgb is the flash colour, a how far the fighter is washed toward it (0 = off). */
   const flash={value:new T.Vector4(1,1,1,0)}
   material.userData.flash=flash
   material.onBeforeCompile=shader=>{
     shader.uniforms.celFlash=flash
+    shader.uniforms.celRim=celRim
     shader.vertexShader='attribute vec4 celPattern;\nvarying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\ncelNormal=mat3(modelMatrix)*objectNormal;celPat=celPattern;celLocal=position;')
       .replace('#include <project_vertex>','#include <project_vertex>\ncelView=mvPosition.xyz;')
-    shader.fragmentShader='uniform vec4 celFlash;\nvarying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader='uniform vec4 celFlash;\nuniform vec4 celRim;\nvarying vec4 celPat;\nvarying vec3 celLocal;\nvarying vec3 celView;\nvarying vec3 celNormal;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     // Flat facets: the face normal comes from screen-space derivatives of the view position.
-    vec3 facet=(vec4(normalize(cross(dFdx(celView),dFdy(celView))),0.)*viewMatrix).xyz;
-    if(dot(facet,normalize(celNormal))<0.)facet=-facet;
+    vec3 facet=normalize(celNormal);
     vec3 q=celLocal;float m=0.;int pt=int(celPat.w+.5);
     if(pt==1)m=step(.36,abs(fract(q.y*6.5-q.x*2.6+.7*sin(q.x*9.+q.z*5.))-.5));
     else if(pt==2)m=step(abs(fract((sin(q.x*13.+1.8*sin(q.y*7.))+sin(q.y*11.+q.z*9.))*.85)-.5),.075);
@@ -122,6 +196,10 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
     vec3 shade=mix(vec3(.48,.43,.63),vec3(.83,.81,.88),smoothstep(-.14,-.10,l));
     shade=mix(shade,vec3(1.10,1.03,.95),smoothstep(.40,.44,l));
     outgoingLight*=shade;
+    // Thin rim: facets turned almost edge-on to the camera pick up the sky's colour.
+    vec3 viewFacet=normalize((viewMatrix*vec4(facet,0.)).xyz);
+    float rim=smoothstep(.70,.76,1.-abs(dot(viewFacet,normalize(-celView))));
+    outgoingLight=mix(outgoingLight,outgoingLight*.55+celRim.rgb*.6,rim*celRim.a);
     outgoingLight=mix(outgoingLight,celFlash.rgb,celFlash.a);
     #include <opaque_fragment>`)
   }
@@ -141,5 +219,5 @@ export function celSculpt(suit:T.SkinnedMesh,refined:boolean,hipHeight=25) {
   const shell=new T.SkinnedMesh(geometry,outline);shell.bind(skeleton,suit.bindMatrix);shell.frustumCulled=false;suit.parent!.add(shell)
   return {geometry,material,shell}
   }
-  return {add,bind,bindNeck,ell,loft,box,pipe,finish,setPattern,setZone,setWarp}
+  return {add,bind,bindNeck,ell,loft,box,pipe,finish,setPattern,setZone,setWarp,setHang}
 }

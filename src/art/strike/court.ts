@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { celRim } from '../../celSculpt'
 import { ventBank, signalWorks } from '../../level'
 const solids = signalWorks.solids
 import { bounds, structures, pads, exchangeSteps, cargoSteps, signalSteps } from '../../district'
@@ -566,6 +567,8 @@ function look(l: Look) {
   ;(scene.fog as T.FogExp2).color.set(l.fog)
   ;(scene.fog as T.FogExp2).density = l.density
   ;(scene.background as T.Color).set(l.background)
+  // Fighters' rim light takes the horizon glow, lifted toward white.
+  celRim.value.set(l.low[0] * 0.65 + 0.35, l.low[1] * 0.65 + 0.35, l.low[2] * 0.65 + 0.35, celRim.value.w)
 }
 /** Drawing tools for the other maps' art (src/art/strike/arenas.ts). */
 export const kit = {

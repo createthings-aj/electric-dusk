@@ -161,8 +161,9 @@ export async function loadFighter(file: string, i: number) {
   })
   const hips = joint('Hips'), restHips = hips.position.clone(), sampledHips = restHips.clone()
   const hands = [joint('Hand_L'), joint('Hand_R')]
-  const springs = springBones(suit, springSpecs[i], new Set(pose.map((p) => p.bone)))
-  return { springs, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
+  const tracked = new Set<T.Object3D>(pose.map((p) => p.bone))
+  const springs = springBones(suit, springSpecs[i], tracked)
+  return { springs, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
@@ -318,6 +319,8 @@ export class ArenaView {
       rig.suit.material=look?.material ?? this.originalMaterials[i]
       rig.suit.geometry=rig.full
       if(look){look.shell.visible=true;look.shell.geometry=rig.full}
+      // Spring pieces are measured on the model that is actually drawn (the cel models add hem bones).
+      rig.springs=springBones(rig.suit,springSpecs[i],rig.tracked)
     }
   }
   private updateOutline(i:number,geometry:T.BufferGeometry) {

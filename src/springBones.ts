@@ -185,17 +185,13 @@ function depth(o: T.Object3D) {
   return d
 }
 
-/** Per fighter: Air's scarf trails and flutters; Water's ponytail puffs swing as a chain; Fire's hair and sash. */
+/** The wide trouser hems: a short, well-damped swing that trails the shin. */
+const hems: SpringSpec[] = ['Hem_L', 'Hem_R'].map((bone) => ({ bone, hz: 3.2, damping: 0.55, trail: 0.08, limit: 0.34 }))
+/** Per fighter: Air's scarf, Water's face locks, Fire's bob and sash, and everyone's trouser hems. */
 export const springSpecs: SpringSpec[][] = [
-  [{ bone: 'Scarf', hz: 2.2, damping: 0.45, trail: 0.5, limit: 0.9, tip: true }],
-  [
-    { bone: 'Hair', hz: 3.6, damping: 0.6, trail: 0.12, limit: 0.32 },
-    { bone: 'Puff1', hz: 3.0, damping: 0.5, trail: 0.22, limit: 0.5 },
-    { bone: 'Puff2', hz: 2.8, damping: 0.5, trail: 0.3, limit: 0.6 },
-  ],
-  [],
-  [
-    { bone: 'Hair', hz: 3.4, damping: 0.55, trail: 0.15, limit: 0.4 },
-    { bone: 'Sash', hz: 2.5, damping: 0.45, trail: 0.4, limit: 0.75, tip: true },
-  ],
+  [{ bone: 'Scarf', hz: 2.2, damping: 0.45, trail: 0.5, limit: 0.9, tip: true }, ...hems],
+  // Water's buns are part of the approved head (bound to it); her long face locks swing instead.
+  [...['Lock_L', 'Lock_R'].map((bone) => ({ bone, hz: 3.0, damping: 0.5, trail: 0.18, limit: 0.35 })), ...hems],
+  hems,
+  [{ bone: 'Bob', hz: 3.4, damping: 0.55, trail: 0.1, limit: 0.16 }, { bone: 'Sash', hz: 2.5, damping: 0.45, trail: 0.4, limit: 0.75, tip: true }, ...hems],
 ]

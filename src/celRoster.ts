@@ -1,6 +1,7 @@
 import { maskedHead, maskPalette } from './celHeads'
 import * as T from 'three'
 import { celSculpt, ring } from './celSculpt'
+import { glove, gloves } from './celGloves'
 
 type Kit = 0 | 2 | 3
 type Point = [number, number, number]
@@ -36,7 +37,7 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
   const leg=air?4.13:earth?6.73:4.38
   const skin=air?'#985d40':earth?'#a76b45':'#da936c'
   const accent=air?chalk:earth?amber:red
-  const sculpt=celSculpt(suit,true,hip),{bind,add,pipe,ell,loft,box,finish,setPattern,setZone,setWarp}=sculpt
+  const sculpt=celSculpt(suit,true,hip),{bind,add,pipe,ell,loft,box,finish,setPattern,setZone,setWarp,setHang}=sculpt
   const ribbon=(pts:Point[],w:number[],d:number[],axis:Point,col:string)=>add(sweep(pts,w,d,axis),col)
   bind('Hips')
   const waist=earth?8.0:4.55
@@ -76,18 +77,30 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     setPattern(0)
     loft([[33.99,0,0,4.41,3.12],[34.79,0,0,4.73,3.31]],'#787381')
     pipe([[-.75,34.61,3.23],[-1.03,37.12,3.60],[.40,39.92,3.76],[2.31,42.72,2.73]],.135,night)
-    for(const s of [-1,1]){
-      pipe([[s*4.28,35.7,1.76],[s*3.89,36.3,2.47],[s*2.75,36.71,3.28]],.15,'#97909a')
-      pipe([[s*3.60,42.62,-1.78],[s*4.17,42.80,.40],[s*3.58,41.93,2.57]],.23,'#b4adb4')
-    }
+    for(const s of [-1,1])pipe([[s*3.60,42.62,-1.78],[s*4.17,42.80,.40],[s*3.58,41.93,2.57]],.23,'#b4adb4')
     loft([[42.27,0,-.25,3.16,2.68],[43.86,0,-.22,3.25,2.88],[44.98,0,-.37,2.91,2.47]],'#329fa6',{n:50})
     // Offset metal zipper on the raised teal collar.
     pipe([[1.10,42.34,2.26],[1.19,43.66,2.33],[1.13,44.91,1.97]],.13,'#304552')
     box([1.16,44.32,2.25],[.36,.58,.21],steel,[0,.32,-.12])
-    // Flight harness: two straps cross the shell and meet at a steel buckle.
-    for(const s of [-1,1])pipe([[s*4.05,42.75,.6],[s*3.55,41.6,3.05],[s*1.5,39.3,3.98],[-s*1.4,36.9,3.98],[-s*3.55,35.2,3.2]],.24,'#2b2f40')
-    box([0,38.1,4.12],[1.25,1.25,.34],steel,[0,0,.785])
-    box([0,38.1,4.3],[.62,.62,.12],'#5d6a86',[0,0,.785])
+    // Flight harness: two flat webbing straps laid on the shell, crossing at one square steel buckle.
+    // Each point sits just above the shell's own front surface (same loft rows as the shell above).
+    const shell=[[34.32,0,4.46,3.10],[35.09,0,5.03,3.40],[38.15,.05,5.53,3.77],[41.67,-.12,5.48,3.62],[43.17,-.14,4.18,2.98]]
+    const front=(x:number,y:number)=>{
+      let j=0;while(j<shell.length-2&&y>shell[j+1][0])j++
+      const t=Math.min(1,Math.max(0,(y-shell[j][0])/(shell[j+1][0]-shell[j][0])))
+      const [,cz,r,d]=shell[j].map((v,k)=>v+(shell[j+1][k]-v)*t)
+      return cz+d*Math.sqrt(Math.max(0,1-(x/r)**2))
+    }
+    const cross=[0,38.4]
+    for(const s of [-1,1]){
+      const from=[s*3.35,42.1],to=[-s*3.5,34.9],dx=to[0]-from[0],dy=to[1]-from[1],l=Math.hypot(dx,dy)
+      const pts:Point[]=[]
+      for(let k=0;k<=8;k++){const x=from[0]+dx*k/8,y=from[1]+dy*k/8;pts.push([x,y,front(x,y)+.13])}
+      ribbon(pts,pts.map(()=>.62),pts.map(()=>.09),[-dy/l,dx/l,0],'#2b2f40')
+    }
+    const z0=front(cross[0],cross[1])
+    box([0,cross[1],z0+.26],[1.15,1.15,.3],steel,[0,0,.785])
+    box([0,cross[1],z0+.44],[.56,.56,.1],'#5d6a86',[0,0,.785])
   }else{
     // A cropped racing jacket, offset closure and an angled ivory chevron.
     loft([[33.65,0,0,4.29,3.05],[34.37,0,-.06,4.76,3.25],[37.28,0,.05,5.24,3.52],[39.9,0,0,5.14,3.24],[41.28,0,-.25,3.72,2.71]],red)
@@ -136,6 +149,8 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     const w=earth?5.40:air?3.86:3.53
     const pant=earth?'#58563a':air?'#66728f':'#33252b'
     if(earth)setPattern(3,'#8d8a4e');else if(fire)setPattern(4,'#ff7a2a')
+    // The wide hem swings on its own spring bone below the knee (shape unchanged at rest).
+    setHang({bone:'Hem_'+side,parent:'Shin_'+side,from:['Thigh_'+side,'Shin_'+side],pivot:[x,10,0],top:10,bottom:2.5})
     // Trousers balloon toward the hem, which is raked: the front drops over the shoe, the back rides up.
     const amt=earth?.38:air?.6:.75, rake=earth?.22:.36
     setWarp(v=>{if(v.y<17){const t=(17-v.y)/17,k=1+amt*t*t;v.x=x+(v.x-x)*k;v.z*=k}if(v.y<6)v.y=Math.max(.45,v.y-rake*v.z*(6-v.y)/6)})
@@ -154,6 +169,7 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
       if(fire)pipe([[x+s*3.22,21.17,1.36],[x+s*3.70,17.15,1.45],[x+s*3.61,14.76,1.29]],.23,red)
       else box([x+s*3.31,20.46,1.15],[.75,4.03,2.19],graphite,[0,0,-s*.12])
     }
+    setHang(null)
     bind('Foot_'+side)
     setZone({at:[x,0,1.1],scale:[1.5,1.65,1.42]})
     const bw=earth?3.10:2.03, bl=earth?4.75:3.94
@@ -200,15 +216,7 @@ export function rosterIllustration(suit:T.SkinnedMesh, id:Kit) {
     }
     bind('Hand_'+side)
     setZone({at:[s*wrist,h,0],scale:[1.45,1.45,1.45]})
-    const palm=earth?1.19:1, palmColor=fire?night:skin
-    ell([s*(wrist+1.44*palm),h,0],[1.93*palm,.75*palm,1.54*palm],palmColor)
-    for(const [j,name] of ['Index','Middle','Ring','Little','Thumb'].entries()){
-      bind(name+'_'+side)
-      const thumb=j===4, base=wrist+(thumb?.78:2.52)*palm,z=(thumb?1.48:1.42-j*.94)*palm
-      const end:Point=[s*(base+[2.65,2.91,2.5,1.97,1.95][j]*palm),h-.28*palm,z+(thumb?1.5:(1.3-j)*.23)*palm]
-      pipe([[s*base,h,z],[s*(base+.95*palm),h-.05,z+(thumb?.74:0)],end],(thumb?.39:.34)*palm,skin)
-      ell(end,[.32*palm,.30*palm,.31*palm],skin)
-    }
+    glove(sculpt,side,s,wrist,h,earth?1.19:1,gloves[id])
     setZone(null)
   }
   return maskPalette(finish(),id)

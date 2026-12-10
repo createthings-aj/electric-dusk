@@ -27,7 +27,7 @@ type P=[number,number,number]
 
 // Measurements below are in the original T-pose head coordinates, 35 mm per unit.
 export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
-  const {bind,bindNeck,add,ell,pipe,loft,box,setWarp}=sculpt
+  const {bind,bindNeck,add,ell,pipe,loft,box,setWarp,setHang}=sculpt
   const air=i===0,water=i===1,earth=i===2,fire=i===3
   const h=[50.25,48.25,49.25,47.75][i]-(earth?1.17:air?.52:.36)
   const sx=[.95,.98,1.01,.88][i],sy=earth?.98:1.04
@@ -439,11 +439,14 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
         [l,low,z(l),r,low-.12,z(r),.06]],j%2?'#243c4e':'#203747',.26)
     }
     for(const side of [-1,1]){
+      // The long face-framing locks swing from the temple on their own spring bones (shape unchanged at rest).
+      setHang({bone:side<0?'Lock_R':'Lock_L',parent:'Head',from:['Head'],pivot:[side*2.3,h+1.2,1.9],top:h+1.6,bottom:h-4.4})
       const makeRow=(inner:number,outer:number,y:number,zi:number,zo:number,end=0):LockRow=>
         side<0?[-outer,y+end,zo,-inner,y,zi,.13]:[inner,y,zi,outer,y+end,zo,.13]
       lock([makeRow(.80,1.26,4.02,.64,.32),makeRow(1.67,2.44,2.69,2.32,1.58),
         makeRow(2.03,2.81,1.08,2.81,1.96),makeRow(2.04,2.69,-2.55,2.68,1.92),
         makeRow(2.36,2.43,side<0?-4.65:-5.23,2.35,2.20,.15)],'#203847',.34)
+      setHang(null)
     }
   }else{
     bind('Head')
@@ -458,6 +461,8 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       return [x+(r+gap)*Math.sin(a),h+y,z+(d+gap)*Math.cos(a)]
     }
     const hem=(a:number)=>-3.12+.23*Math.cos(4*a+.18)
+    // The lower bob swings on a spring bone hung behind the crown; the crown stays put.
+    setHang({bone:'Bob',parent:'Head',from:['Head'],pivot:[0,h+1.2,-.6],top:h+.9,bottom:h-2.9})
     add(surface(28,5,(u,v)=>{const a=.65+u*(2*Math.PI-1.50);return bob(a,v,hem(a))}),'#29232b')
     // Scalp underneath the asymmetric front part, as seen from above and behind.
     add(surface(24,5,(u,v)=>{
@@ -473,6 +478,7 @@ export function maskedHead(sculpt:ReturnType<typeof celSculpt>,i:number){
       [-2.75,.73,1.99,-1.97,1.44,2.59,.18],[-3.00,-2.86,2.09,-2.27,-3.18,2.68,.06]],'#342b33',.35)
     lock([[-1.10,4.14,-.08,-.61,4.39,.51,.10],[-2.89,2.31,.89,-2.12,2.86,1.61,.20],
       [-3.45,.15,1.09,-2.76,.55,1.80,.17],[-3.67,-2.69,.98,-2.99,-2.79,1.91,.10]],'#2a232b',.36)
+    setHang(null)
     lock([[-.72,4.38,.54,-.13,4.62,.40,.08],[-1.73,3.44,2.02,-.15,3.75,2.25,.15],
       [-2.18,1.43,2.44,-.28,2.98,2.94,.10]],'#2c252c',.28,'#30282f')
     // Orange section starts at the crown seam. Its inner edge crosses the far
