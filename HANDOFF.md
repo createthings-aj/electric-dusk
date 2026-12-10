@@ -193,3 +193,10 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Not changed: some elbows bend out of their hinge plane in signature/Surge poses (e.g. Fire's left arm in the signature). Fixing that would reshape approved signature arm poses; it's the owner's call.
 - Checks: npm test 74 pass, golden replay and signature poses unchanged, 60 fps both engines.
 
+## Elbows as true hinges (2026-12-10, owner approved, deployed)
+- src/elbows.ts runs after the finished pose, before the wrist limits. When an elbow bends sideways or backward, it re-solves the arm: the elbow swings around the shoulder-to-wrist line and the upper arm rolls until the bend lies in the hinge plane, picking the solution closest to the animated arm. The forearm keeps its own animated turn; the hand keeps its exact world position and orientation.
+- Result (tools/audit/joints.cjs, both engines): sideways elbow bend 0-2 deg everywhere (was up to 86), no backward bends. Shoulders, wrists and every other bone are unchanged; only elbow positions move (up to 30 cm at the most twisted signature frames).
+- Guard G4 baseline (tools/audit/golden-poses.json) re-recorded at this build with owner approval; it now also absorbs the approved Milestone 2 sprint lean and jump squash. poses.cjs lists elbow movement separately and still fails on any signature change.
+- Known and left: elbow flex reaches 150-161 deg in Earth's and Fire's guard (in-plane, but past a real elbow's ~150). Limiting it would move the hands.
+- Evidence: docs/audit/evidence/m2-part3/elbows-*-signature.jpg (before/after strips).
+

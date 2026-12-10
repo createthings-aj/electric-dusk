@@ -12,7 +12,7 @@ const file = path.join(__dirname, 'golden-poses.json'), record = process.argv[2]
     const { browser, page } = await harness(engine, base)
     const poses = await page.evaluate(() => {
       const primary = /^(Root|Hips|Spine|Chest|Neck|Head|Thigh|Shin|Foot|UpperArm|Forearm|Hand)(_[LR])?$/
-      const out = {}
+      const out = { _names: A.view.rigs[0].suit.skeleton.bones.filter(b => primary.test(b.name)).map(b => b.name) }
       for (let id = 0; id < 4; id++) {
         const sample = (name, steps, every, input) => {
           A.start('signal-works', 30, 1)
@@ -44,11 +44,16 @@ const file = path.join(__dirname, 'golden-poses.json'), record = process.argv[2]
     await browser.close()
     if (record) { fs.writeFileSync(file, JSON.stringify(poses)); console.log('recorded', Object.keys(poses).length, 'scenarios'); continue }
     const golden = JSON.parse(fs.readFileSync(file, 'utf8')), rows = []
+    // Elbows (the Forearm bone's origin) are also listed on their own, since the hinge solver is what moves them.
+    const names = poses._names, elbow = j => /^Forearm/.test(names[Math.floor(j / 3)]), elbows = []
     for (const k of Object.keys(golden)) {
-      let worst = 0
-      golden[k].forEach((fr, i) => fr.forEach((x, j) => (worst = Math.max(worst, Math.abs(x - (poses[k]?.[i]?.[j] ?? Infinity))))))
+      if (k === '_names') continue
+      let worst = 0, worstElbow = 0
+      golden[k].forEach((fr, i) => fr.forEach((x, j) => { const d = Math.abs(x - (poses[k]?.[i]?.[j] ?? Infinity)); if (elbow(j)) worstElbow = Math.max(worstElbow, d); worst = Math.max(worst, d) }))
       rows.push([k, +(worst * 1000).toFixed(1)])
+      if (worstElbow > 0.001) elbows.push(k + ' ' + (worstElbow * 1000).toFixed(0) + ' mm')
     }
+    if (elbows.length) console.log('   elbows moved: ' + elbows.join(', '))
     const moved = rows.filter(r => r[1] > 1)
     console.log(engine + ': ' + rows.length + ' scenarios, ' + (moved.length ? moved.length + ' changed by more than 1 mm' : 'all within 1 mm'))
     for (const [k, mm] of moved) console.log('   ' + k + ': ' + mm + ' mm')

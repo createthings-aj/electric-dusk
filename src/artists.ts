@@ -1,3 +1,4 @@
+import { elbowHinges } from './elbows'
 import { wristLimits } from './wrists'
 import { rosterIllustration } from './celRoster'
 import { graffitiInk } from './graffitiInk'
@@ -164,8 +165,8 @@ export async function loadFighter(file: string, i: number) {
   const hands = [joint('Hand_L'), joint('Hand_R')]
   const tracked = new Set<T.Object3D>(pose.map((p) => p.bone))
   const springs = springBones(suit, springSpecs[i], tracked)
-  const wrists = wristLimits(suit)
-  return { springs, wrists, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
+  const wrists = wristLimits(suit), elbows = elbowHinges(suit)
+  return { springs, wrists, elbows, tracked, root, hands, mix, pose, hips, restHips, sampledHips, suit, full, arms, anchor, fx, shadow, shield, ride, label, bracket, bones }
 }
 type Artist = Awaited<ReturnType<typeof loadFighter>>
 const drawTechniques = createTechniqueArt(scene)
@@ -601,6 +602,8 @@ export class ArenaView {
       if (!own && r.root.visible) this.followThrough(r, a, i, recover, fading)
       if (!own && r.root.visible) {
         // Secondary motion last, on top of the finished pose.
+        r.root.updateMatrixWorld(true)
+        r.elbows.apply()
         r.wrists.apply()
         r.root.updateMatrixWorld(true)
         r.springs.update(this.frameStep, a.hp > 0 ? a.vel : still, a.hp <= 0 && !fading)
