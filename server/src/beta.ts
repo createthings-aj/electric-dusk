@@ -1,5 +1,5 @@
-// Beta telemetry: error reports and match counts, stored in D1 (see migrations/). Player feedback now goes to a
-// Google Form (src/links.ts); the old feedback table is kept for the reports already in it.
+// Beta telemetry: error reports and match counts, stored in D1 (see migrations/). Player feedback from the in-game form
+// is forwarded to the owner's Google Form (handleFeedback); the old D1 feedback table keeps the reports already in it.
 // Privacy: no IP addresses, player ids, names or full user-agent strings are stored. Only the browser and system
 // family ("Chrome / macOS"), the game version, and small facts about the game (map, fighter, seconds played).
 // Players can see this in privacy.html.
@@ -7,6 +7,8 @@
 export interface BetaEnv {
   DB?: D1Database
   VERSION?: string
+  /** Tests only: send feedback to a local stand-in instead of the real Google Form. */
+  FEEDBACK_FORM_POST?: string
 }
 
 const KINDS = new Set(['visit', 'start', 'end', 'error'])
@@ -74,6 +76,37 @@ export async function handleLog(request: Request, env: BetaEnv) {
   await env.DB.prepare('INSERT INTO events (at, kind, version, browser, data) VALUES (?, ?, ?, ?, ?)')
     .bind(Date.now(), String(b.k), version(b.v), browserFamily(request.headers.get('user-agent')), data).run()
   return new Response(null, { status: 204 })
+}
+
+// The owner's Google Form. Its questions, read from the form itself: entry ids and the exact choice labels.
+const FORM_POST = 'https://docs.google.com/forms/d/e/1FAIpQLSeY9huRVFNUKRM3ujrtKJGb_j_esDrmpov5pwEU7NM3Q3gEHw/formResponse'
+const FORM = { game: 'entry.317843983', kind: 'entry.2094198103', email: 'entry.1884896066', text: 'entry.1496690299' }
+export const FEEDBACK_KINDS = ['I found a bug', 'I have an idea', "It's too hard or too easy", 'I loved it!', 'Just saying hi']
+const MAX_FEEDBACK = 1000
+
+/** POST /api/feedback { kind, email?, text, v: version, c: context } → one response on the Google Form. */
+export async function handleFeedback(request: Request, env: BetaEnv) {
+  if (tooMany(request, 'feedback', 3)) return Response.json({ ok: false, reason: 'slow-down' }, { status: 429 })
+  const b = await body(request)
+  const text = String(b?.text ?? '').trim().slice(0, MAX_FEEDBACK)
+  const kind = String(b?.kind ?? '')
+  const email = String(b?.email ?? '').trim().slice(0, 120)
+  if (!b || !text || !FEEDBACK_KINDS.includes(kind) || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    return Response.json({ ok: false, reason: 'bad-input' }, { status: 400 })
+  // Where the player was, so a bug report can be followed up. The form has no field for it, so it rides at the end of the text.
+  const c = tidy(b.c) as Record<string, unknown>
+  const where = Object.entries(c).filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => `${k} ${v}`).join(' · ')
+  const footer = `\n\n— Rift Riot ${version(b.v)} · ${browserFamily(request.headers.get('user-agent'))}${where ? ' · ' + where : ''}`
+  const form = new URLSearchParams({ [FORM.game]: 'RIFT RIOT', [FORM.kind]: kind, [FORM.text]: text + footer })
+  if (email) form.set(FORM.email, email)
+  try {
+    const r = await fetch(env.FEEDBACK_FORM_POST || FORM_POST, { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' }, redirect: 'manual' })
+    // Google answers a recorded response with 200 (or a redirect to the "response recorded" page); a rejected one with 400.
+    const ok = r.status === 200 || (r.status >= 300 && r.status < 400)
+    return Response.json({ ok }, { status: ok ? 200 : 502 })
+  } catch {
+    return Response.json({ ok: false }, { status: 502 })
+  }
 }
 
 /** Server-side events (online matches). Never throws: telemetry must not break a room. */

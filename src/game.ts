@@ -9,7 +9,8 @@ import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnli
 import { AdaptiveQuality } from './adaptiveQuality'
 import { VERSION, report, watchErrors, matchStarted, matchFrame, matchEnded } from './telemetry'
 import { hitKind, guardedPairs, type MarkerKind } from './hitKind'
-import { DONATE_URL, FEEDBACK_URL } from './links'
+import { DONATE_URL } from './links'
+import { setupFeedback, openFeedback, closeFeedback, feedbackOpen } from './feedback'
 import { applyMatch, packInput, unpackInput } from './net/snapshot'
 import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
 import anchorData from './net/anchors.json'
@@ -746,6 +747,11 @@ window.addEventListener('contextmenu', (e) => {
   if (state === 'live') e.preventDefault()
 })
 window.addEventListener('keydown', (e) => {
+  // The feedback form takes the keyboard while it is open: Esc closes it, everything else is typing.
+  if (feedbackOpen()) {
+    if (e.code === 'Escape') { e.preventDefault(); closeFeedback() }
+    return
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (e.repeat) return
     if (state === 'live') {
@@ -1021,8 +1027,12 @@ watchErrors()
 report('visit', { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency || 0 })
 addEventListener('pagehide', () => matchEnded('left', { quality: quality.level }))
 $('#version').textContent = 'Beta · ' + VERSION
-// Feedback goes to a Google Form (src/links.ts): lobby footer, the menu panel and Settings.
-for (const a of document.querySelectorAll<HTMLAnchorElement>('.feedback-link')) a.href = FEEDBACK_URL
+// The in-game feedback form (src/feedback.ts), forwarded to the owner's Google Form: lobby footer, menu panel and Settings.
+setupFeedback(() => ({
+  where: state, mode: net ? 'online' : tutorial ? 'tutorial' : state === 'lobby' ? 'lobby' : 'practice',
+  map: loaded && match ? activeMap.id : '', fighter: styles[selection]?.name ?? '', quality: quality.level, ping: ping() == null ? '' : Math.round(ping()!) + ' ms',
+}))
+for (const b of document.querySelectorAll<HTMLButtonElement>('.feedback-link')) b.onclick = openFeedback
 // Donate button on the main menu: shown only once a link is set in src/links.ts (or ?donate=URL for a preview).
 {
   const preview = new URLSearchParams(location.search).get('donate')

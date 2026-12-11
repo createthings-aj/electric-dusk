@@ -21,6 +21,18 @@ export function report(kind: 'visit' | 'start' | 'end' | 'error', data: Record<s
   } catch {}
 }
 
+/** Sends the in-game feedback form; the server passes it on to the owner's Google Form. Resolves true once it is recorded. */
+export async function sendFeedback(answers: { kind: string; email: string; text: string }, context: Record<string, unknown>) {
+  try {
+    const r = await fetch(lobbyServer() + '/api/feedback', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...answers, v: VERSION, c: context }),
+    })
+    return r.ok
+  } catch {
+    return false
+  }
+}
+
 // Errors: the message and where it happened (file name and line only, no query strings), at most five per load.
 let errors = 0
 const seen = new Set<string>()

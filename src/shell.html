@@ -190,12 +190,38 @@
       .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 600 18px var(--body, inherit); }
       .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
       .beta-bar { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #b9bccb; }
+      #feedback { z-index: 50; }
+      .feedback-inner { width: min(620px, 100%); }
+      #feedback:not([hidden]) .overlay-inner { animation: ui-in .18s ease-out; }
+      .feedback-card { display: grid; gap: 18px; padding: 24px; border-radius: 20px; background: #1b1e2c; box-shadow: 6px 6px 0 #0b0d15; border: 2px solid #2c3146; }
+      .feedback-lede { margin: 0; font-weight: 600; color: #d8dbea; }
+      .feedback-q { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+      .feedback-q > span, .feedback-q legend { font-family: var(--heading); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .02em; padding: 0; margin-bottom: 8px; }
+      .feedback-q small { font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; font-style: normal; text-transform: none; font-weight: 500; color: #9a9eb2; letter-spacing: 0; }
+      .feedback-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+      .feedback-kinds button { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px 9px 10px; border-radius: 999px; background: #2a2f42; font-weight: 700; border: 2px solid transparent; transition: transform .12s; }
+      .feedback-kinds button svg { width: 19px; height: 19px; fill: none; stroke: var(--kc); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .feedback-kinds button:hover { border-color: var(--kc); transform: translateY(-1px); }
+      .feedback-kinds button[aria-pressed='true'] { background: var(--kc); color: var(--ink); transform: rotate(-2deg) scale(1.04); box-shadow: 3px 3px 0 #0b0d15; }
+      .feedback-kinds button[aria-pressed='true'] svg { stroke: var(--ink); }
+      #feedback textarea, #feedback input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 500 16px/1.4 var(--body, inherit); text-transform: none; }
+      #feedback textarea { resize: vertical; }
+      #feedback textarea:focus, #feedback input:focus { outline: none; border-color: var(--acid); }
+      .feedback-small { margin: 0; font-size: 13px; color: #b9bccb; }
+      .feedback-small a, #feedback-note a { color: #d8dbea; }
+      .feedback-send { justify-self: start; padding: 14px 36px; font-family: var(--heading); font-style: italic; font-size: 22px; text-transform: uppercase; }
+      .feedback-thanks { display: none; justify-items: center; gap: 14px; padding: 40px 24px; text-align: center; }
+      .feedback-thanks b { font-family: var(--heading); font-style: italic; font-size: clamp(48px, 9vw, 84px); line-height: 1; text-transform: uppercase; color: var(--ink); background: var(--acid); padding: 8px 28px; border-radius: 18px; transform: rotate(-5deg); box-shadow: 6px 6px 0 #0b0d15; animation: fb-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+      .feedback-thanks span { font-weight: 700; font-size: 18px; }
+      #feedback.sent .feedback-card { display: none; }
+      #feedback.sent .feedback-thanks { display: grid; }
+      @keyframes fb-pop { from { transform: rotate(-12deg) scale(.4); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .feedback-thanks b { animation: none; } }
       .beta-bar .feedback-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 999px; background: #262a3c; color: #fff !important; text-decoration: none !important; font-weight: 700; box-shadow: 0 2px 0 #0b0d15; transition: background .15s, transform .15s; }
       .beta-bar .feedback-pill:hover { background: #343a52; transform: translateY(-1px); }
       .beta-bar .feedback-pill svg { width: 15px; height: 15px; fill: var(--acid); }
-      a.button-link { display: grid; place-items: center; text-decoration: none; color: inherit; }
       .settings .feedback-row { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-      .settings .feedback-row a { padding: 6px 14px; border-radius: 999px; background: var(--acid); color: var(--ink); font-weight: 800; text-decoration: none; }
+      .settings .feedback-row button { padding: 6px 14px; border-radius: 999px; background: var(--acid); color: var(--ink); font-weight: 800; text-decoration: none; }
       .beta-bar a, .linkish { color: #d8dbea; background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
       .join-form input { text-transform: uppercase; letter-spacing: .15em; }
       .online-note { min-height: 1.3em; margin: 0; color: #ffd0c4; }
@@ -566,7 +592,22 @@
       <div class="fighter-id">
         <span>Super move</span><strong id="preview-move">Spiral Palm</strong>
       </div>
-      <footer class="beta-bar"><span id="version">Beta</span><a class="feedback-link feedback-pill" id="feedback-open" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</a><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
+      <footer class="beta-bar"><span id="version">Beta</span><button class="feedback-link feedback-pill" id="feedback-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</button><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
+    </div>
+    <div id="feedback" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+      <div class="overlay-inner feedback-inner">
+        <header><button class="back" id="feedback-back">‹ Back</button><h2 id="feedback-title">Talk to the Riot</h2></header>
+        <form id="feedback-form" class="feedback-card" novalidate>
+          <p class="feedback-lede">Tell me what you loved, what broke, or what you want next. I read every message.</p>
+          <fieldset class="feedback-q"><legend>What kind of feedback is it?</legend><div id="feedback-kinds" class="feedback-kinds"><button type="button" data-kind="I found a bug" aria-pressed="false" style="--kc:#ff6b4a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7a3 3 0 0 1 6 0M7 10h10v5a5 5 0 0 1-10 0zM4 12h3M17 12h3M5 18l2.5-1.5M19 18l-2.5-1.5M12 10v10"/></svg><span>Found a bug</span></button><button type="button" data-kind="I have an idea" aria-pressed="false" style="--kc:#e7fa5d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span>Got an idea</span></button><button type="button" data-kind="It's too hard or too easy" aria-pressed="false" style="--kc:#4cc9f0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 8h14M5 8l-3 6a3 3 0 0 0 6 0zM19 8l-3 6a3 3 0 0 0 6 0z"/></svg><span>Too hard / easy</span></button><button type="button" data-kind="I loved it!" aria-pressed="false" style="--kc:#ff5fa2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.9A4.9 4.9 0 0 1 11.1 6l.9.9.9-.9a4.9 4.9 0 0 1 6.9 6.9z"/></svg><span>Loved it!</span></button><button type="button" data-kind="Just saying hi" aria-pressed="false" style="--kc:#9be564"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v5M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 11V5.5a1.5 1.5 0 0 1 3 0V12M16 12V8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5A6.5 6.5 0 0 1 6 18l-2.6-4.3a1.5 1.5 0 0 1 2.5-1.6L7 14"/></svg><span>Just saying hi</span></button></div></fieldset>
+          <label class="feedback-q"><span>Your feedback</span><textarea id="feedback-text" maxlength="1000" rows="5" placeholder="A bug, a lag spike, a move that felt off, an idea…"></textarea></label>
+          <label class="feedback-q"><span>Your email <small>(optional, if you want a reply)</small></span><input id="feedback-email" type="email" maxlength="120" autocomplete="email" placeholder="you@example.com" /></label>
+          <p class="feedback-small">Sent to my feedback form with the game version, your browser type and where you were in the game. <a href="./privacy.html" target="_blank" rel="noopener">Privacy</a> · <a id="feedback-fallback" target="_blank" rel="noopener">Open the web form</a></p>
+          <button class="primary feedback-send" id="feedback-send">Send it!</button>
+          <p class="online-note" id="feedback-note" aria-live="polite"></p>
+        </form>
+        <div class="feedback-thanks" aria-live="polite"><b>Got it!</b><span>Thanks, Rioter. I read every message.</span><button class="secondary" id="feedback-done">Back to the game</button></div>
+      </div>
     </div>
     <div id="mapselect" class="overlay" hidden role="dialog" aria-labelledby="maps-title">
       <div class="overlay-inner">
@@ -659,7 +700,7 @@
           <button class="primary" id="again">Play again</button>
           <button class="secondary" id="restart" hidden>Restart</button>
           <button class="secondary" id="back">Main menu</button>
-          <a class="secondary button-link feedback-link" id="feedback-pause" target="_blank" rel="noopener">Send feedback</a>
+          <button class="secondary feedback-link" id="feedback-pause">Send feedback</button>
         </div>
         <div id="help">
           <div class="controls" id="controls-main"></div>
@@ -689,7 +730,7 @@
               <label class="slider">Mouse speed <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
               <label><input type="checkbox" id="motion" /> Calmer camera</label>
               <label><input type="checkbox" id="low" /> Faster graphics (for slower computers)</label>
-              <div class="feedback-row">Found a bug or have an idea? <a class="feedback-link" target="_blank" rel="noopener">Send feedback ↗</a></div>
+              <div class="feedback-row">Found a bug or have an idea? <button class="feedback-link" id="feedback-settings">Send feedback</button></div>
             </div>
           </details>
         </div>
