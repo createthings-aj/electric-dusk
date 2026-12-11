@@ -1,6 +1,5 @@
 // Beta features end to end, against a local server (never the live one):
-//   ping readout in an online match, feedback from the pause menu (typing "p" must not resume), the lobby version
-//   label and privacy page, error and match reports reaching the database, and the server's abuse limits.
+//   ping readout in an online match, the Google Form feedback links, the lobby version label and privacy page, error and match reports reaching the database, and the server's abuse limits.
 // Chromium hosts and WebKit joins.   node tools/audit/beta.cjs
 const { open, S, root, fs, path } = require('./lib.cjs')
 const { spawn, execFileSync } = require('child_process')
@@ -62,15 +61,13 @@ const out = {}
     }
     // A thrown error in the page is reported.
     await host.page.evaluate(() => setTimeout(() => { throw new Error('beta-check error') }))
-    // Feedback from the pause menu: Esc pauses, the form takes "p" as text and Esc closes only the form.
+    // Feedback: every "Send feedback" link (lobby footer, menu panel, Settings) opens the Google Form in a new tab.
     await host.page.keyboard.press('Escape'); await sleep(400)
-    await host.page.click('#feedback-pause'); await sleep(200)
-    await host.page.keyboard.type('Beta check: ping and pause. Typing p should not resume.')
-    const stillPaused = await host.page.evaluate(() => !document.querySelector('#panel').hidden)
-    await host.page.click('#feedback-send')
-    await host.page.waitForFunction(() => /Thanks/.test(document.querySelector('#feedback-note').textContent), null, { timeout: 10000 })
-    await host.page.screenshot({ path: `${S}/beta-feedback-chromium.png` })
-    out.feedback = { stillPausedWhileTyping: stillPaused, note: await host.page.textContent('#feedback-note') }
+    out.feedback = await host.page.evaluate(() => ({
+      paused: !document.querySelector('#panel').hidden,
+      links: [...document.querySelectorAll('.feedback-link')].map((a) => ({ id: a.id || a.closest('.feedback-row') && 'settings', href: a.href, newTab: a.target === '_blank' })),
+    }))
+    await host.page.screenshot({ path: `${S}/beta-pause-chromium.png` })
     await sleep(1200)
     // Leave the match from both, which sends the match-end records, then let the room record its end.
     for (const o of [host, guest]) { await o.page.keyboard.press('Escape').catch(() => {}); await sleep(300); await o.page.click('#back').catch(() => {}) }
@@ -83,7 +80,6 @@ const out = {}
       events: rows("SELECT kind, browser, COUNT(*) AS n FROM events GROUP BY kind, browser ORDER BY kind"),
       error: rows("SELECT data FROM events WHERE kind = 'error' LIMIT 1")[0]?.data,
       matchEnd: rows("SELECT data FROM events WHERE kind = 'end' LIMIT 1")[0]?.data,
-      feedback: rows('SELECT version, browser, context, text FROM feedback'),
     }
     const serverErrors = devLog.split('\n').filter((l) => /error|exception|uncaught/i.test(l) && !/favicon/.test(l)).slice(0, 6)
     out.serverLogErrors = serverErrors.length ? serverErrors : 'none'

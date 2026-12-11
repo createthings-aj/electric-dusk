@@ -190,12 +190,13 @@
       .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 600 18px var(--body, inherit); }
       .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
       .beta-bar { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #b9bccb; }
+      .beta-bar .feedback-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 999px; background: #262a3c; color: #fff !important; text-decoration: none !important; font-weight: 700; box-shadow: 0 2px 0 #0b0d15; transition: background .15s, transform .15s; }
+      .beta-bar .feedback-pill:hover { background: #343a52; transform: translateY(-1px); }
+      .beta-bar .feedback-pill svg { width: 15px; height: 15px; fill: var(--acid); }
+      a.button-link { display: grid; place-items: center; text-decoration: none; color: inherit; }
+      .settings .feedback-row { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+      .settings .feedback-row a { padding: 6px 14px; border-radius: 999px; background: var(--acid); color: var(--ink); font-weight: 800; text-decoration: none; }
       .beta-bar a, .linkish { color: #d8dbea; background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
-      #feedback { z-index: 50; }
-      .feedback-inner { width: min(560px, 100%); }
-      #feedback textarea { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 500 16px/1.4 var(--body, inherit); resize: vertical; text-transform: none; }
-      .feedback-small { margin: 0; font-size: 13px; color: #b9bccb; }
-      .feedback-small a { color: #d8dbea; }
       .join-form input { text-transform: uppercase; letter-spacing: .15em; }
       .online-note { min-height: 1.3em; margin: 0; color: #ffd0c4; }
       #online-room { display: grid; gap: 24px; }
@@ -565,20 +566,7 @@
       <div class="fighter-id">
         <span>Super move</span><strong id="preview-move">Spiral Palm</strong>
       </div>
-      <footer class="beta-bar"><span id="version">Beta</span><button class="linkish" id="feedback-open">Send feedback</button><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
-    </div>
-    <div id="feedback" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-title">
-      <div class="overlay-inner feedback-inner">
-        <header><button class="back" id="feedback-back">‹ Back</button><h2 id="feedback-title">Send feedback</h2></header>
-        <form id="feedback-form" class="online-join">
-          <label class="field">What happened, or what would make it better?
-            <textarea id="feedback-text" maxlength="1000" rows="6" required placeholder="A bug, a lag spike, a move that felt off, an idea…"></textarea>
-          </label>
-          <p class="feedback-small">Sent with the game version, your browser type and where you were in the game (arena, fighter, frame rate). Please don't include personal details. <a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-          <button class="primary" id="feedback-send">Send</button>
-          <p class="online-note" id="feedback-note" aria-live="polite"></p>
-        </form>
-      </div>
+      <footer class="beta-bar"><span id="version">Beta</span><a class="feedback-link feedback-pill" id="feedback-open" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</a><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
     </div>
     <div id="mapselect" class="overlay" hidden role="dialog" aria-labelledby="maps-title">
       <div class="overlay-inner">
@@ -671,7 +659,7 @@
           <button class="primary" id="again">Play again</button>
           <button class="secondary" id="restart" hidden>Restart</button>
           <button class="secondary" id="back">Main menu</button>
-          <button class="secondary" id="feedback-pause">Send feedback</button>
+          <a class="secondary button-link feedback-link" id="feedback-pause" target="_blank" rel="noopener">Send feedback</a>
         </div>
         <div id="help">
           <div class="controls" id="controls-main"></div>
@@ -701,6 +689,7 @@
               <label class="slider">Mouse speed <input type="range" id="sens" min=".5" max="2" step=".1" value="1" /></label>
               <label><input type="checkbox" id="motion" /> Calmer camera</label>
               <label><input type="checkbox" id="low" /> Faster graphics (for slower computers)</label>
+              <div class="feedback-row">Found a bug or have an idea? <a class="feedback-link" target="_blank" rel="noopener">Send feedback ↗</a></div>
             </div>
           </details>
         </div>

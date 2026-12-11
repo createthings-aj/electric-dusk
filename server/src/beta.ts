@@ -1,4 +1,5 @@
-// Beta telemetry: error reports, match counts and player feedback, stored in D1 (see migrations/).
+// Beta telemetry: error reports and match counts, stored in D1 (see migrations/). Player feedback now goes to a
+// Google Form (src/links.ts); the old feedback table is kept for the reports already in it.
 // Privacy: no IP addresses, player ids, names or full user-agent strings are stored. Only the browser and system
 // family ("Chrome / macOS"), the game version, and small facts about the game (map, fighter, seconds played).
 // Players can see this in privacy.html.
@@ -10,7 +11,6 @@ export interface BetaEnv {
 
 const KINDS = new Set(['visit', 'start', 'end', 'error'])
 const MAX_BODY = 2048
-const MAX_FEEDBACK = 1000
 
 /** Browser and system family only. */
 export function browserFamily(ua: string | null) {
@@ -53,7 +53,7 @@ function tidy(data: unknown) {
 
 async function body(request: Request) {
   const text = await request.text()
-  if (text.length > MAX_BODY + MAX_FEEDBACK * 4) return null
+  if (text.length > MAX_BODY * 2) return null
   try {
     return JSON.parse(text) as Record<string, unknown>
   } catch {
@@ -74,18 +74,6 @@ export async function handleLog(request: Request, env: BetaEnv) {
   await env.DB.prepare('INSERT INTO events (at, kind, version, browser, data) VALUES (?, ?, ?, ?, ?)')
     .bind(Date.now(), String(b.k), version(b.v), browserFamily(request.headers.get('user-agent')), data).run()
   return new Response(null, { status: 204 })
-}
-
-/** POST /api/feedback { text, v: version, c: context } */
-export async function handleFeedback(request: Request, env: BetaEnv) {
-  if (!env.DB) return Response.json({ ok: false }, { status: 503 })
-  if (tooMany(request, 'feedback', 3)) return Response.json({ ok: false, reason: 'slow-down' }, { status: 429 })
-  const b = await body(request)
-  const text = String(b?.text ?? '').trim().slice(0, MAX_FEEDBACK)
-  if (!b || !text) return Response.json({ ok: false }, { status: 400 })
-  await env.DB.prepare('INSERT INTO feedback (at, version, browser, text, context) VALUES (?, ?, ?, ?, ?)')
-    .bind(Date.now(), version(b.v), browserFamily(request.headers.get('user-agent')), text, JSON.stringify(tidy(b.c))).run()
-  return Response.json({ ok: true })
 }
 
 /** Server-side events (online matches). Never throws: telemetry must not break a room. */

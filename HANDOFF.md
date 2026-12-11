@@ -327,3 +327,8 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 ## Donate button (2026-12-11, deployed)
 - Main menu, as a sticker beside the logo with a 22px gap so it never covers it (owner's pick from four placements; it is about 30% larger than the first version and tracks the logo's size at every window size via `--logo-w` on `.logo-row`): a tilted pill striped in the four element colours ("Fuel the Riot!" / "Tips keep Rift Riot free") with a heart that beats now and then. Hover slides the stripes from Air/Water to Earth/Fire and speeds the heart up; Calmer camera and reduced-motion settings stop the animation. It opens the link in a new tab.
 - The link is the owner's Ko-fi, https://ko-fi.com/verynormalthings, set in src/links.ts (`DONATE_URL`). If it is emptied the button stays hidden. `?donate=https://…` previews it with any https link.
+
+## Feedback goes to a Google Form (2026-12-11, deployed)
+- The owner's form: https://docs.google.com/forms/d/e/1FAIpQLSeY9huRVFNUKRM3ujrtKJGb_j_esDrmpov5pwEU7NM3Q3gEHw/viewform (`FEEDBACK_URL` in src/links.ts). It opens in a new tab from three places: a "Send feedback" pill in the home screen footer, the "Send feedback" button in the menu panel (pause and How to play), and a "Found a bug or have an idea?" row at the end of Settings.
+- The built-in feedback box (src/feedback.ts) and the server's /api/feedback endpoint are removed. The D1 `feedback` table is kept with what it already holds; `npm run report` still lists it.
+- privacy.html now says feedback is collected by Google Forms under Google's policy and the game adds nothing to it.

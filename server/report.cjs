@@ -26,4 +26,4 @@ section('Online matches', q(`SELECT json_extract(data, '$.map') AS map, COUNT(*)
   FROM events WHERE kind = 'online-end' AND at > ${since} GROUP BY map`))
 section('Top errors', q(`SELECT json_extract(data, '$.message') AS message, json_extract(data, '$.where') AS place, version, COUNT(*) AS n
   FROM events WHERE kind = 'error' AND at > ${since} GROUP BY message, place, version ORDER BY n DESC LIMIT 15`))
-section('Feedback (newest first)', q(`SELECT datetime(at / 1000, 'unixepoch') AS utc, version, browser, context, text FROM feedback WHERE at > ${since} ORDER BY at DESC LIMIT 30`))
+section('Feedback from before the Google Form (newest first)', q(`SELECT datetime(at / 1000, 'unixepoch') AS utc, version, browser, context, text FROM feedback WHERE at > ${since} ORDER BY at DESC LIMIT 30`))

@@ -19,7 +19,7 @@ import type { MapDef } from '../../src/maps/types'
 import { encodeMatch, unpackInput } from '../../src/net/snapshot'
 import { diff, roundDerived } from '../../src/net/delta'
 import anchorData from '../../src/net/anchors.json'
-import { handleFeedback, handleLog, record } from './beta'
+import { handleLog, record } from './beta'
 
 export interface Env {
   ASSETS: Fetcher
@@ -41,7 +41,6 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
     if (url.pathname === '/api/health') return json({ ok: true, version: env.VERSION ?? 'dev' })
     if (url.pathname === '/api/log' && request.method === 'POST') return withCors(await handleLog(request, env))
-    if (url.pathname === '/api/feedback' && request.method === 'POST') return withCors(await handleFeedback(request, env))
     if (url.pathname === '/api/quick' && request.method === 'POST')
       return json(await env.MATCHMAKER.get(env.MATCHMAKER.idFromName('global')).find())
     if (url.pathname === '/api/create' && request.method === 'POST') return json({ code: makeCode() })

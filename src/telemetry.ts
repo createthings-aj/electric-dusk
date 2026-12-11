@@ -21,18 +21,6 @@ export function report(kind: 'visit' | 'start' | 'end' | 'error', data: Record<s
   } catch {}
 }
 
-/** Sends feedback typed by the player. Resolves true when it was stored. */
-export async function sendFeedback(text: string, context: Record<string, unknown>) {
-  try {
-    const r = await fetch(lobbyServer() + '/api/feedback', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, v: VERSION, c: context }),
-    })
-    return r.ok
-  } catch {
-    return false
-  }
-}
-
 // Errors: the message and where it happened (file name and line only, no query strings), at most five per load.
 let errors = 0
 const seen = new Set<string>()
