@@ -6,6 +6,10 @@ let ctx: BaseAudioContext | undefined
 let master: GainNode, sfxBus: GainNode, musicBus: GainNode, musicDuck: GainNode
 let noise: AudioBuffer
 let enabled = { sound: true, music: true }
+// Player volume settings, 0 to 1 (squared for the gain, so the slider feels even to the ear).
+let levels = { volume: 1, music: 1 }
+const masterGain = () => (enabled.sound ? 0.9 * levels.volume ** 2 : 0)
+const musicGain = () => (enabled.music ? 0.42 * levels.music ** 2 : 0)
 
 let offline = false,
   shift = 0
@@ -22,11 +26,11 @@ function build(c: BaseAudioContext) {
   limiter.attack.value = 0.003
   limiter.release.value = 0.2
   master = ctx.createGain()
-  master.gain.value = 0.9
+  master.gain.value = masterGain()
   sfxBus = ctx.createGain()
   musicBus = ctx.createGain()
   musicDuck = ctx.createGain()
-  musicBus.gain.value = enabled.music ? 0.42 : 0
+  musicBus.gain.value = musicGain()
   sfxBus.connect(master)
   musicBus.connect(musicDuck).connect(master)
   master.connect(limiter).connect(ctx.destination)
@@ -44,12 +48,13 @@ export function armAudio() {
   } catch {}
 }
 
-export function setAudio(sound: boolean, music: boolean) {
+export function setAudio(sound: boolean, music: boolean, volume = 1, musicVolume = 1) {
   enabled = { sound, music }
+  levels = { volume: Math.min(1, Math.max(0, volume)), music: Math.min(1, Math.max(0, musicVolume)) }
   if (!ctx) return
   const t = ctx.currentTime
-  master.gain.setTargetAtTime(sound ? 0.9 : 0, t, 0.05)
-  musicBus.gain.setTargetAtTime(music ? 0.42 : 0, t, 0.2)
+  master.gain.setTargetAtTime(masterGain(), t, 0.05)
+  musicBus.gain.setTargetAtTime(musicGain(), t, 0.1)
   syncPlayer()
   if (ctx instanceof AudioContext) void (sound ? ctx.resume() : ctx.suspend()).catch(() => {})
 }

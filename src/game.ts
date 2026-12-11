@@ -74,6 +74,9 @@ let settings = {
   sound: true,
   music: true,
   sens: 1,
+  /** Overall volume and music volume, 0 to 1. */
+  volume: 1,
+  musicVolume: 1,
   level: 0,
   map: 'signal-works',
 }
@@ -82,6 +85,8 @@ try {
   Object.assign(settings, JSON.parse(localStorage.getItem('rift-riot-settings') || localStorage.getItem('electric-dusk-settings') || '{}'))
 } catch {}
 if (!(settings.sens >= 0.5 && settings.sens <= 2)) settings.sens = 1
+if (!(settings.volume >= 0 && settings.volume <= 1)) settings.volume = 1
+if (!(settings.musicVolume >= 0 && settings.musicVolume <= 1)) settings.musicVolume = 1
 if (![0, 1, 2].includes(settings.level)) settings.level = 0
 const keys = new Set<string>(),
   buttons = new Set<number>(),
@@ -187,13 +192,26 @@ sens.oninput = () => {
   settings.sens = Number(sens.value)
   applySettings()
 }
+for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']] as const) {
+  const slider = $<HTMLInputElement>('#' + id)
+  const show = () => ($('#' + id + '-pct').textContent = Math.round(settings[key] * 100) + '%')
+  slider.value = String(settings[key])
+  show()
+  slider.oninput = () => {
+    settings[key] = Number(slider.value)
+    show()
+    applySettings()
+  }
+  // A click on release, so the effects level can be heard while setting it.
+  if (key === 'volume') slider.onchange = () => sfx.click()
+}
 function applySettings() {
   view.reduced = settings.motion
   document.body.classList.toggle('calm', settings.motion)
   // The approved cel-shaded roster is the only artwork offered to players.
   view.setArtwork('roster')
   view.low = settings.low
-  setAudio(settings.sound, settings.music)
+  setAudio(settings.sound, settings.music, settings.volume, settings.musicVolume)
   view.resize()
   saveSettings()
 }
@@ -203,7 +221,7 @@ function saveSettings() {
   } catch {}
 }
 function armAudio() {
-  setAudio(settings.sound, settings.music)
+  setAudio(settings.sound, settings.music, settings.volume, settings.musicVolume)
   startAudio()
   void loadSamples()
   startMusic((title) => ($('#now-playing').textContent = title))

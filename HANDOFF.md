@@ -304,3 +304,7 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - **Privacy:** src/privacy.html is copied to the site (served at /privacy) and linked from the footer and the form.
 - **Load test** (tools/audit/load.cjs, local wrangler dev on one core): 5, 10 and 25 rooms (50 sockets) hold snapshots at 55.8 to 57.3 ms median, p95 63 to 69 ms, ping under 3 ms, no errors. 50 rooms (100 sockets) saturate the one local core (106% CPU): median 63.6 ms, p95 104 ms, ping 91 ms. So one room costs about 2% of a core. On Cloudflare each room is its own Durable Object spread across machines, so the site has far more headroom than one local core; the free plan's request and duration allowances are the likelier limit.
 - **Still needs the owner:** a real playtest with people on real machines, a Firefox decision (checks use Chromium and WebKit only), and a target low-end device.
+
+## Volume settings (2026-12-10, deployed)
+- Settings now has **Volume** (everything) and **Music volume** sliders, 0 to 100% in 5% steps, saved with the other settings (`volume`, `musicVolume`). The gain is the slider value squared, so the slider feels even to the ear: 0.9 × v² on the master bus, 0.42 × m² on the music bus. The Sound and Music checkboxes still mute. Letting go of the Volume slider plays a click so the level can be heard.
+- Checked in Chromium and WebKit: gains (50% → 0.225, music 20% → 0.0168), the percentage labels, and that the values come back after a reload.
