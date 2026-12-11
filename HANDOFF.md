@@ -325,5 +325,5 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - Checks: npm test 77, poses within 1 mm, hitmarkers.cjs, beta.cjs, room.cjs, lobbyreturn.cjs; Chromium and WebKit.
 
 ## Donate button (2026-12-11, deployed)
-- Main menu, top right beside the settings gear: a tilted pill striped in the four element colours ("Fuel the Riot!" / "Tips keep Rift Riot free") with a heart that beats now and then. Hover slides the stripes from Air/Water to Earth/Fire and speeds the heart up; Calmer camera and reduced-motion settings stop the animation. It opens the link in a new tab.
+- Main menu, as a sticker beside the logo (owner's pick from four placements; it is about 30% larger than the first version and tracks the logo's size at every window size via `--logo-w` on `.logo-row`): a tilted pill striped in the four element colours ("Fuel the Riot!" / "Tips keep Rift Riot free") with a heart that beats now and then. Hover slides the stripes from Air/Water to Earth/Fire and speeds the heart up; Calmer camera and reduced-motion settings stop the animation. It opens the link in a new tab.
 - The link is the owner's Ko-fi, https://ko-fi.com/verynormalthings, set in src/links.ts (`DONATE_URL`). If it is emptied the button stays hidden. `?donate=https://…` previews it with any https link.
