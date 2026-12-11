@@ -323,3 +323,7 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 - **Arena screen** is centred on the page with the title centred over the cards.
 - **Pickups** in How to play are now one row per pickup: a coloured icon badge, the name and what it does in large type, and how to spot it underneath.
 - Checks: npm test 77, poses within 1 mm, hitmarkers.cjs, beta.cjs, room.cjs, lobbyreturn.cjs; Chromium and WebKit.
+
+## Donate button (2026-12-11, built, waiting for the owner's link)
+- Main menu, top right beside the settings gear: a tilted pill striped in the four element colours ("Fuel the Riot!" / "Tips keep Rift Riot free") with a heart that beats now and then. Hover slides the stripes from Air/Water to Earth/Fire and speeds the heart up; Calmer camera and reduced-motion settings stop the animation. It opens the link in a new tab.
+- The link lives in src/links.ts (`DONATE_URL`). While it is empty the button stays hidden. `?donate=https://…` previews it with any https link.

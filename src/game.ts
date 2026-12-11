@@ -9,6 +9,7 @@ import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnli
 import { AdaptiveQuality } from './adaptiveQuality'
 import { VERSION, report, watchErrors, matchStarted, matchFrame, matchEnded } from './telemetry'
 import { hitKind, guardedPairs, type MarkerKind } from './hitKind'
+import { DONATE_URL } from './links'
 import { setupFeedback, openFeedback, closeFeedback, feedbackOpen } from './feedback'
 import { applyMatch, packInput, unpackInput } from './net/snapshot'
 import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
@@ -1031,6 +1032,17 @@ setupFeedback(() => ({
   map: loaded && match ? activeMap.id : '', fighter: selection, quality: quality.level, ping: ping() ?? -1,
 }))
 $('#feedback-open').onclick = openFeedback
+// Donate button on the main menu: shown only once a link is set in src/links.ts (or ?donate=URL for a preview).
+{
+  const preview = new URLSearchParams(location.search).get('donate')
+  const url = DONATE_URL || (preview && /^https:\/\//.test(preview) ? preview : '')
+  const donate = $<HTMLAnchorElement>('#donate')
+  if (url) {
+    donate.href = url
+    donate.hidden = false
+    donate.onclick = () => sfx.pick(selection as Elem)
+  }
+}
 $('#feedback-pause').onclick = openFeedback
 // Adaptive resolution while playing (src/adaptiveQuality.ts).
 const quality = new AdaptiveQuality()
