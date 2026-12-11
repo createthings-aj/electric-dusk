@@ -12,6 +12,7 @@ import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol
 import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
 import { diff, patch, roundDerived } from '../src/net/delta'
 import { AdaptiveQuality } from '../src/adaptiveQuality'
+import { hitKind, guardedPairs } from '../src/hitKind'
 import fixture from './release-anchors.json'
 import golden from './golden-replay.json'
 import { createHash } from 'node:crypto'
@@ -1128,5 +1129,40 @@ check('adaptive resolution drops when drawing is slow, undoes a step that does n
   const hitch = new AdaptiveQuality()
   for (let k = 0; k < 2000; k++) hitch.frame(k % 120 ? 16.7 : 300, true)
   assert.equal(hitch.level, 0, 'single long hitches are ignored')
+})
+check('hit markers: crit exactly when the sim applied the element bonus', () => {
+  // Watch Match.damage from outside (the sim is unchanged): an element bonus applies when the hit carries an
+  // element that beats the target and the target is not guarding toward it.
+  let total = 0, crits = 0, blocks = 0
+  for (let s = 0; s < 4; s++) {
+    useMap(maps[s % maps.length])
+    const m = new Match(-1, 2, anchors, rules.seconds, rules.limit, 9001 + s)
+    const bonus: boolean[] = []
+    const real = m.damage.bind(m)
+    m.damage = (src, dst, amount, push, slow = 0, kind = '', element = -1, origin = src.p) => {
+      if (dst.hp > 0 && dst.safe <= 0 && dst.dash <= 0.08 && !m.ended)
+        bonus.push(!m.guardingFrom(dst, origin) && element >= 0 && kits[element].beats === dst.id)
+      real(src, dst, amount, push, slow, kind, element, origin)
+    }
+    for (let t = 0; t < 90 * 60; t++) {
+      bonus.length = 0
+      m.events.length = 0
+      m.tick(empty())
+      const guarded = guardedPairs(m.events)
+      const hits = m.events.filter((e) => e.type === 'hit' && e.who !== e.other)
+      // A perfect guard returns before the hit, which would misalign the lists: skip those rare frames.
+      const landed = bonus
+      if (hits.length !== landed.length) continue
+      hits.forEach((e, i) => {
+        const kind = hitKind(e, guarded)
+        if (kind === 'blocked') { blocks++; return }
+        assert.equal(kind === 'crit', landed[i], `fighter ${s} tick ${t}: ${styles[e.who].name} on ${styles[e.other!].name} with ${e.text}`)
+        total++
+        if (kind === 'crit') crits++
+      })
+    }
+  }
+  useMap(signalWorks)
+  assert.ok(total > 100 && crits > 10 && blocks > 0, `enough hits checked (${total} hits, ${crits} crits, ${blocks} blocked)`)
 })
 console.log(passed + ' checks passed')

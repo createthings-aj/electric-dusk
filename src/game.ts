@@ -8,6 +8,7 @@ import { mapById } from './maps'
 import { setupOnline, openMaps, openOnline, onlineFighter, sendInputs, leaveOnline, backToRoom, playerId, ping } from './online'
 import { AdaptiveQuality } from './adaptiveQuality'
 import { VERSION, report, watchErrors, matchStarted, matchFrame, matchEnded } from './telemetry'
+import { hitKind, guardedPairs, type MarkerKind } from './hitKind'
 import { setupFeedback, openFeedback, closeFeedback, feedbackOpen } from './feedback'
 import { applyMatch, packInput, unpackInput } from './net/snapshot'
 import type { NetEvent, NetInput, ServerMsg, Slot } from './net/protocol'
@@ -394,6 +395,8 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
     if (e.who !== selection || e.type === 'frag')
       match.events.push({ ...e, p: e.p && new Vector3(e.p.x, e.p.y, e.p.z), server: true } as (typeof match.events)[number])
 }
+// Test hook: ?autopilot lets the bot play your fighter in solo matches (hit marker checks).
+const autopilot = new URLSearchParams(location.search).has('autopilot')
 // Test hook: ?nettest exposes the online state to browser checks.
 if (new URLSearchParams(location.search).has('nettest'))
   (window as unknown as Record<string, unknown>).riftNet = () => net && {
@@ -766,7 +769,22 @@ const feed: { s: string; until: number; k: number }[] = []
 let feedSeq = 0,
   feedKey = '',
   feedSeen = new Set<number>()
+/** Flashes the hit marker at the crosshair: 'hit', 'crit' (your element beats theirs), 'ko' or 'blocked'. */
+const hitmarker = $('#hitmarker')
+const markerRank: Record<MarkerKind, number> = { blocked: 0, hit: 1, crit: 2, ko: 3 }
+let markerShown: MarkerKind = 'blocked', markerAt = -1
+function hitMarker(kind: MarkerKind) {
+  // Several hits in one frame (a spread, a hit then the knockout) show the strongest.
+  if (markerAt === match.time && markerRank[kind] <= markerRank[markerShown]) return
+  markerShown = kind
+  markerAt = match.time
+  hitmarker.className = ''
+  void hitmarker.offsetWidth // restarts the animation
+  hitmarker.className = 'on ' + kind
+}
 function handleEvents() {
+  // A guarded hit is reported as a block, then a (reduced) hit, in the same frame.
+  const guarded = guardedPairs(match.events)
   for (const e of match.events) {
     if (net && !(e as { server?: boolean }).server && (e.who !== selection || e.type === 'frag')) continue
     if (e.who < 0) {
@@ -810,6 +828,7 @@ function handleEvents() {
       feed.unshift({ s: e.who === e.other ? e.text + icons.ko + tag(e.other!) : tag(e.who) + icons.ko + tag(e.other!), until: match.time + 4, k: ++feedSeq })
       feed.splice(3)
       if (own && e.other !== selection) {
+        hitMarker('ko')
         banner('KO!', styles[e.other!].color)
         sfx.ko()
       } else if (e.other === selection) {
@@ -822,7 +841,10 @@ function handleEvents() {
     } else if (e.type === 'hit') {
       if (own) {
         hitUntil = match.time + 0.18
-        sfx.hitConfirm()
+        const kind = hitKind(e, guarded)
+        hitMarker(kind)
+        if (kind === 'crit') sfx.critConfirm()
+        else sfx.hitConfirm()
       }
       if (e.other === selection) {
         hurtUntil = match.time + 0.19
@@ -840,6 +862,9 @@ function handleEvents() {
       if (own) notice('Counter!', 0.9)
       else if (e.other === selection) notice('Countered!', 0.9)
       sfx.counter(pan, own || e.other === selection ? 1 : level)
+    } else if (e.type === 'block' && e.other === selection && e.who !== selection) {
+      // Your attack met a guard (a perfect guard takes all of it, so no hit follows).
+      hitMarker('blocked')
     } else if (e.type === 'block' && own) {
       notice('Blocked!')
       sfx.block()
@@ -1004,7 +1029,7 @@ function frame(now: number) {
   if (state === 'live' || (net && state === 'paused')) {
     acc += dt
     while (acc >= rules.step && !match.ended) {
-      const controls = state === 'live' ? input() : empty()
+      const controls = state !== 'live' ? empty() : autopilot && !net ? match.bot(match.me, rules.step) : input()
       if (net) {
         const n = packInput(++net.seq, controls, match.me.yaw, match.me.pitch)
         net.pending.push(n)

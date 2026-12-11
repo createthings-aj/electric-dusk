@@ -301,6 +301,15 @@ export const sfx = {
       hiss(o, 'highpass', 4000, 4000, t, 0.04, 0.2)
     })
   },
+  /** Your hit did bonus damage (your element beats theirs): brighter and ringing. */
+  critConfirm(pan = 0, level = 1) {
+    play(pan, level, (o, t) => {
+      osc(o, 'square', 2400, 2100, t, 0.05, 0.05, 0.001)
+      osc(o, 'triangle', 3200, 3150, t + 0.03, 0.12, 0.09, 0.001)
+      osc(o, 'sine', 260, 90, t, 0.1, 0.45, 0.001)
+      hiss(o, 'highpass', 5000, 5000, t, 0.05, 0.25)
+    })
+  },
   /** You got hit. */
   hurt(pan = 0, level = 1) {
     play(pan, level, (o, t) => {

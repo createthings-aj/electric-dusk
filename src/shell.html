@@ -240,6 +240,25 @@
       .reticle { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; border: 2px solid #fff; box-shadow: 0 0 0 1px #181b22; border-radius: 50%; transform: translate(-50%, -50%); }
       .reticle::after { content: ''; position: absolute; inset: 3px; background: #eaece6; border-radius: 50%; }
       .reticle.hit { border-color: #ffd458; transform: translate(-50%, -50%) scale(1.5); }
+      /* Hit markers: four ticks around the reticle. Normal hit white, crit (element advantage) red and longer,
+         knockout red with a ring, blocked grey and short. Shapes differ too, not only colour. */
+      #hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; --len: 9px; --w: 2.5px; --gap: 9px; --c: #fff; }
+      #hitmarker i { position: absolute; left: calc(var(--w) / -2); top: calc(var(--gap) * -1 - var(--len)); width: var(--w); height: var(--len); background: var(--c); border-radius: 2px; box-shadow: 0 0 0 1.5px #12141f, 0 0 5px #000c; transform-origin: 50% calc(var(--gap) + var(--len)); }
+      #hitmarker i:nth-child(1) { transform: rotate(45deg); }
+      #hitmarker i:nth-child(2) { transform: rotate(135deg); }
+      #hitmarker i:nth-child(3) { transform: rotate(225deg); }
+      #hitmarker i:nth-child(4) { transform: rotate(315deg); }
+      #hitmarker.crit { --c: #ff4b3e; --len: 13px; --w: 3.5px; }
+      #hitmarker.ko { --c: #ff4b3e; --len: 15px; --w: 4px; --gap: 11px; }
+      #hitmarker.ko::after { content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 3px solid #ff4b3e; border-radius: 50%; box-shadow: 0 0 0 1.5px #12141f, inset 0 0 0 1.5px #12141f; animation: ko-ring .45s ease-out forwards; }
+      #hitmarker.blocked { --c: #cfd2de; --len: 7px; --w: 2.5px; --gap: 10px; }
+      #hitmarker.on { animation: hitmark .22s ease-out forwards; }
+      #hitmarker.on.crit { animation-duration: .32s; }
+      #hitmarker.on.ko { animation-duration: .5s; }
+      @keyframes hitmark { 0% { opacity: 1; transform: scale(1.35); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+      @keyframes ko-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+      body.calm #hitmarker.on { animation-name: hitmark-calm; }
+      @keyframes hitmark-calm { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
       .reticle.fired:not(.hit) { border-color: var(--el); box-shadow: 0 0 0 2px #262636, 0 0 0 4px var(--el); }
       #bearing { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; transform: translate(-50%, -50%); border: 5px solid transparent; border-top-color: #ff8b6e; border-radius: 50%; clip-path: polygon(31% 0, 69% 0, 50% 48%); filter: drop-shadow(0 1px 1px #322); }
       .hurt { position: absolute; inset: 0; box-shadow: inset 0 0 60px 10px #fd575f; opacity: 0; }
@@ -560,6 +579,7 @@
       <div id="dmg-arc" aria-hidden="true"></div>
       <div id="ko-banner" role="status" hidden></div>
       <div class="reticle"></div>
+      <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="bearing" hidden aria-label="Incoming hit direction"></div>
       <div class="mid" hidden></div>
       <div class="lower">
