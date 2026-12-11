@@ -420,6 +420,9 @@ export class ArenaView {
       r.suit.geometry = r.full
       this.updateOutline(i,r.full)
       ;(r.suit.material as T.MeshStandardMaterial).emissive?.setScalar(0)
+      // Clear the hit flash and knockout fade, or a fighter who left the match mid-flash or knocked out
+      // stays white in the lobby.
+      ;((r.suit.material as T.Material).userData.flash as { value: T.Vector4 } | undefined)?.value.set(1, 1, 1, 0)
       r.mix.setTime(0)
       for (const joint of r.pose) {
         joint.bone.quaternion.copy(joint.rest)

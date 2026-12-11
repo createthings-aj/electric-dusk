@@ -92,16 +92,20 @@ if (![0, 1, 2].includes(settings.level)) settings.level = 0
 const keys = new Set<string>(),
   buttons = new Set<number>(),
   pressed = new Set<string>()
+// The element picker: in the lobby, and smaller copies in the online room and on the results screen, kept in step.
 const choices = $('.fighters')
-for (const [i, s] of styles.entries()) {
-  const button = document.createElement('button')
-  button.className = 'pick'
-  button.style.setProperty('--swatch', s.color)
-  button.innerHTML = elementIcons[i] + '<b>' + s.name + '</b>'
-  button.setAttribute('aria-label', s.name)
-  button.onclick = () => choose(i, true)
-  choices.append(button)
-}
+const pickRows = [choices, $('#room-fighters'), $('#result-fighters')]
+for (const row of pickRows)
+  for (const [i, s] of styles.entries()) {
+    const button = document.createElement('button')
+    button.className = 'pick'
+    button.dataset.fighter = String(i)
+    button.style.setProperty('--swatch', s.color)
+    button.innerHTML = elementIcons[i] + '<b>' + s.name + '</b>'
+    button.setAttribute('aria-label', s.name)
+    button.onclick = () => choose(i, true)
+    row.append(button)
+  }
 function choose(i: number, picked = false) {
   selection = i
   const s = styles[i]
@@ -120,7 +124,7 @@ function choose(i: number, picked = false) {
     sfx.pick(i as Elem)
     onlineFighter(i)
   }
-  Array.from(choices.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
+  for (const row of pickRows) Array.from(row.children).forEach((c, k) => c.setAttribute('aria-pressed', String(i === k)))
 }
 choose(0)
 const levels = Array.from(document.querySelectorAll<HTMLButtonElement>('.level'))
@@ -397,6 +401,7 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
 }
 // Test hook: ?autopilot lets the bot play your fighter in solo matches (hit marker checks).
 const autopilot = new URLSearchParams(location.search).has('autopilot')
+if (autopilot) (window as unknown as Record<string, unknown>).riftMatch = () => match
 // Test hook: ?nettest exposes the online state to browser checks.
 if (new URLSearchParams(location.search).has('nettest'))
   (window as unknown as Record<string, unknown>).riftNet = () => net && {
@@ -409,6 +414,26 @@ function endOnline() {
   if (!net) return
   net.over = true
   match.ended = true
+}
+/** Seconds left in the solo countdown (3, 2, 1, Fight!). The fight is frozen until it reaches 0. */
+let countdown = 0, countShown = -1
+const COUNT_FROM = 3
+function showCount(n: number) {
+  const el = $('#countdown')
+  el.className = ''
+  el.textContent = n > 0 ? String(n) : 'Fight!'
+  el.hidden = false
+  void el.offsetWidth // restarts the animation
+  el.className = 'tick' + (n > 0 ? '' : ' go')
+  sfx.count(n)
+}
+function runCountdown(dt: number) {
+  countdown = Math.max(0, countdown - dt)
+  const n = Math.ceil(countdown)
+  if (n !== countShown) {
+    countShown = n
+    showCount(n)
+  }
 }
 function enter(practice?: unknown) {
   if (!loaded) return
@@ -425,6 +450,12 @@ function enter(practice?: unknown) {
     crypto.getRandomValues(new Uint32Array(1))[0],
   )
   beginPlay()
+  if (practice === true) sfx.matchStart()
+  else {
+    countdown = COUNT_FROM
+    countShown = -1
+    runCountdown(0)
+  }
   matchStarted(practice === true ? 'tutorial' : 'practice', (practice === true ? signalWorks : mapById(settings.map)).id, selection)
 }
 function showMap(def: Parameters<typeof useMap>[0]) {
@@ -449,6 +480,8 @@ function beginPlay() {
   uiShow(hud)
   clearTimeout(bannerTimer)
   $('#ko-banner').hidden = true
+  countdown = 0
+  $('#countdown').hidden = true
   $('#dmg-arc').classList.remove('on', 'static')
   feedKey = ''
   $('.feed').replaceChildren()
@@ -469,7 +502,8 @@ function beginPlay() {
   paintHUD()
   duckMusic(1)
   surgeWasReady = false
-  if (!tutorial) sfx.matchStart()
+  // Solo matches count down instead (enter); online, the room counted down before the start.
+  if (net) sfx.matchStart()
 }
 function startTutorial() {
   if (!loaded) return
@@ -569,6 +603,8 @@ function showPanel(which: 'help' | 'paused' | 'result' | 'tutorialDone') {
     : which === 'paused' ? 'Paused'
     : which === 'tutorialDone' ? styles[selection].name + ' is ready!' : outcome()
   $('#result').innerHTML = which === 'result' ? board() : ''
+  // Solo: switch element before playing again (online, the room has its own picker).
+  $('#result-fighters').hidden = which !== 'result' || !!net
   duckMusic(which === 'result' ? 0.7 : 0.45)
   if (which === 'result') {
     const top = Math.max(...match.fighters.map((a) => a.score))
@@ -1026,7 +1062,11 @@ function frame(now: number) {
   total += dt
   if (loaded && (state === 'lobby' || state === 'help')) view.preview(selection, total)
   // Online the fight carries on while the menu is open.
-  if (state === 'live' || (net && state === 'paused')) {
+  if (state === 'live' && countdown > 0 && !net) {
+    // Frozen until the countdown ends; the camera can still look around.
+    runCountdown(dt)
+    acc = 0
+  } else if (state === 'live' || (net && state === 'paused')) {
     acc += dt
     while (acc >= rules.step && !match.ended) {
       const controls = state !== 'live' ? empty() : autopilot && !net ? match.bot(match.me, rules.step) : input()

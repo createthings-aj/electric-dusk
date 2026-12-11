@@ -293,21 +293,23 @@ export const sfx = {
       osc(o, 'sine', 320, 1440, t + 0.02, 0.22, 0.12)
     })
   },
-  /** Your attack connected. */
+  /** Your attack connected: a short, bright tick on a small thump, easy to pick out over the fight. */
   hitConfirm(pan = 0, level = 1) {
     play(pan, level, (o, t) => {
-      osc(o, 'square', 1800, 1500, t, 0.045, 0.06, 0.001)
-      osc(o, 'sine', 300, 120, t, 0.08, 0.35, 0.001)
-      hiss(o, 'highpass', 4000, 4000, t, 0.04, 0.2)
+      hiss(o, 'highpass', 7000, 7000, t, 0.018, 0.45, 1, 0.001)
+      osc(o, 'triangle', 2700, 2400, t, 0.055, 0.34, 0.001)
+      osc(o, 'square', 1350, 1200, t, 0.03, 0.05, 0.001)
+      osc(o, 'sine', 230, 110, t, 0.065, 0.42, 0.001)
     })
   },
-  /** Your hit did bonus damage (your element beats theirs): brighter and ringing. */
+  /** Your hit did bonus damage (your element beats theirs): the tick plus a ringing two-note chime. */
   critConfirm(pan = 0, level = 1) {
     play(pan, level, (o, t) => {
-      osc(o, 'square', 2400, 2100, t, 0.05, 0.05, 0.001)
-      osc(o, 'triangle', 3200, 3150, t + 0.03, 0.12, 0.09, 0.001)
-      osc(o, 'sine', 260, 90, t, 0.1, 0.45, 0.001)
-      hiss(o, 'highpass', 5000, 5000, t, 0.05, 0.25)
+      hiss(o, 'highpass', 8000, 8000, t, 0.02, 0.5, 1, 0.001)
+      osc(o, 'triangle', 2700, 2400, t, 0.05, 0.3, 0.001)
+      osc(o, 'sine', 3100, 3100, t + 0.012, 0.24, 0.26, 0.001)
+      osc(o, 'sine', 4650, 4650, t + 0.012, 0.16, 0.1, 0.001)
+      osc(o, 'sine', 260, 90, t, 0.09, 0.48, 0.001)
     })
   },
   /** You got hit. */
@@ -414,6 +416,16 @@ export const sfx = {
   cheer() {
     play(0, 1, (o, t) => {
       ;[659, 880, 1319].forEach((f, i) => osc(o, 'triangle', f, f, t + i * 0.08, 0.14, 0.14))
+    })
+  },
+  /** Solo countdown: a beep for 3, 2 and 1 (n > 0), and the high "Fight!" note (n = 0). */
+  count(n: number) {
+    play(0, 1, (o, t) => {
+      if (n > 0) osc(o, 'square', 392, 392, t, 0.09, 0.09)
+      else {
+        osc(o, 'square', 784, 784, t, 0.35, 0.1)
+        hiss(o, 'highpass', 6000, 6000, t, 0.3, 0.12)
+      }
     })
   },
   matchStart() {

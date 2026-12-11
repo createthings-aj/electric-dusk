@@ -211,6 +211,14 @@ function showRoom() {
   $('#copy-link').hidden = room.quick
   const me = room.seats.find((s) => s.id === you)
   if (me && room.phase !== 'playing') hooks.setFighter(me.fighter)
+  // Your element picker: elements other players hold are greyed out (the server gives each player a different one).
+  const picker = $('#room-fighters')
+  picker.hidden = room.phase === 'playing'
+  for (const b of picker.querySelectorAll<HTMLButtonElement>('.pick')) {
+    const holder = room.seats.find((s) => s.fighter === Number(b.dataset.fighter) && s.id !== you)
+    b.disabled = !!holder
+    b.title = holder ? holder.name + ' has ' + b.getAttribute('aria-label') : ''
+  }
   // Seats: the players, then open seats that bots will fill.
   $('#seats').innerHTML = Array.from({ length: 4 }, (_, i) => {
     const s = room!.seats[i]

@@ -81,6 +81,13 @@
       .pick svg { width: 38px; height: 38px; color: var(--swatch); stroke-width: 2.2; }
       .pick b { font: italic 800 22px/1 var(--heading); text-transform: uppercase; }
       .pick:hover { transform: translateY(-3px); background: #30354b; }
+      .fighters.mini { gap: 8px; }
+      .fighters.mini .pick { padding: 9px 4px 7px; gap: 4px; }
+      .fighters.mini .pick svg { width: 26px; height: 26px; }
+      .fighters.mini .pick b { font-size: 17px; }
+      .fighters.mini .pick:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+      #result-fighters { margin: 4px 0 14px; }
+      #room-fighters { margin-top: 14px; }
       .pick[aria-pressed='true'] {
         background: var(--swatch); color: var(--ink);
         transform: translateY(-4px) rotate(-2deg); box-shadow: 5px 5px 0 var(--shadow);
@@ -94,10 +101,15 @@
       #kit-tip { margin: 3px 0 0; color: #e7e9ee; }
       .config { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .config > span { font: italic 800 17px var(--heading); text-transform: uppercase; margin-right: 6px; }
-      .pickup-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
-      .pickup-list li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
-      .pickup-list i { font-style: normal; color: var(--c); font-weight: 900; width: 18px; text-align: center; }
-      .pickup-list b { min-width: 86px; }
+      /* Pickups: one card each, icon badge in the pickup's colour, what it does in large type, how to spot it below. */
+      .pickup-list { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; gap: 8px; }
+      .pickup-list li { display: grid; grid-template-columns: 46px 1fr; column-gap: 14px; row-gap: 2px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #262a3c; border-left: 5px solid var(--c); }
+      .pickup-list .badge { grid-row: 1 / 3; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--c); }
+      .pickup-list .badge svg { width: 28px; height: 28px; fill: #12141f; }
+      .pickup-list .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+      .pickup-list b { font: italic 800 21px/1 var(--heading); text-transform: uppercase; color: var(--c); }
+      .pickup-list strong { font-size: 17px; }
+      .pickup-list small { font-size: 14px; line-height: 1.4; color: #c3c6d4; }
       .level { padding: 8px 15px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
       .level[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
       .play-row { display: grid; gap: 10px; }
@@ -124,6 +136,11 @@
       .overlay { position: fixed; inset: 0; z-index: 3; overflow-y: auto; background: #12141ffa; display: grid; place-items: start center; padding: clamp(22px, 4vw, 56px) clamp(18px, 4vw, 56px) 48px; }
       .overlay-inner { width: min(1120px, 100%); display: grid; gap: 28px; }
       .overlay header { display: flex; align-items: center; gap: 20px; }
+      /* The arena picker sits in the middle of the screen, title centred over the cards. */
+      #mapselect { place-items: center; }
+      #mapselect header { display: grid; grid-template-columns: 1fr auto 1fr; }
+      #mapselect header h2 { grid-column: 2; margin: 0; }
+      #mapselect header .back { justify-self: start; grid-column: 1; grid-row: 1; }
       .overlay h2 { margin: 0; font-size: clamp(34px, 4.6vw, 56px); line-height: 1; text-transform: uppercase; transform: rotate(-1.5deg); }
       .back { padding: 10px 18px; border-radius: 999px; background: #2a2f42; font-weight: 700; }
       .back:hover { background: #363c55; }
@@ -242,20 +259,20 @@
       .reticle.hit { border-color: #ffd458; transform: translate(-50%, -50%) scale(1.5); }
       /* Hit markers: four ticks around the reticle. Normal hit white, crit (element advantage) red and longer,
          knockout red with a ring, blocked grey and short. Shapes differ too, not only colour. */
-      #hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; --len: 9px; --w: 2.5px; --gap: 9px; --c: #fff; }
+      #hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; --len: 15px; --w: 4px; --gap: 11px; --c: #fff; }
       #hitmarker i { position: absolute; left: calc(var(--w) / -2); top: calc(var(--gap) * -1 - var(--len)); width: var(--w); height: var(--len); background: var(--c); border-radius: 2px; box-shadow: 0 0 0 1.5px #12141f, 0 0 5px #000c; transform-origin: 50% calc(var(--gap) + var(--len)); }
       #hitmarker i:nth-child(1) { transform: rotate(45deg); }
       #hitmarker i:nth-child(2) { transform: rotate(135deg); }
       #hitmarker i:nth-child(3) { transform: rotate(225deg); }
       #hitmarker i:nth-child(4) { transform: rotate(315deg); }
-      #hitmarker.crit { --c: #ff4b3e; --len: 13px; --w: 3.5px; }
-      #hitmarker.ko { --c: #ff4b3e; --len: 15px; --w: 4px; --gap: 11px; }
-      #hitmarker.ko::after { content: ''; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 3px solid #ff4b3e; border-radius: 50%; box-shadow: 0 0 0 1.5px #12141f, inset 0 0 0 1.5px #12141f; animation: ko-ring .45s ease-out forwards; }
-      #hitmarker.blocked { --c: #cfd2de; --len: 7px; --w: 2.5px; --gap: 10px; }
-      #hitmarker.on { animation: hitmark .22s ease-out forwards; }
-      #hitmarker.on.crit { animation-duration: .32s; }
-      #hitmarker.on.ko { animation-duration: .5s; }
-      @keyframes hitmark { 0% { opacity: 1; transform: scale(1.35); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+      #hitmarker.crit { --c: #ff4b3e; --len: 21px; --w: 5.5px; --gap: 12px; }
+      #hitmarker.ko { --c: #ff4b3e; --len: 24px; --w: 6px; --gap: 15px; }
+      #hitmarker.ko::after { content: ''; position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; border: 4px solid #ff4b3e; border-radius: 50%; box-shadow: 0 0 0 1.5px #12141f, inset 0 0 0 1.5px #12141f; animation: ko-ring .6s ease-out forwards; }
+      #hitmarker.blocked { --c: #cfd2de; --len: 10px; --w: 3px; --gap: 12px; }
+      #hitmarker.on { animation: hitmark .34s ease-out forwards; }
+      #hitmarker.on.crit { animation-duration: .44s; }
+      #hitmarker.on.ko { animation-duration: .65s; }
+      @keyframes hitmark { 0% { opacity: 1; transform: scale(1.4); } 25% { opacity: 1; transform: scale(1); } 60% { opacity: 1; } 100% { opacity: 0; transform: scale(1); } }
       @keyframes ko-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
       body.calm #hitmarker.on { animation-name: hitmark-calm; }
       @keyframes hitmark-calm { 0%, 50% { opacity: 1; } 100% { opacity: 0; } }
@@ -438,6 +455,13 @@
       @keyframes ui-fade-out { to { opacity: 0; } }
       @keyframes feed-in { from { opacity: 0; transform: translateX(26px); } }
       @keyframes row-in { from { opacity: 0; transform: translateX(-14px); } }
+      /* Solo countdown: 3, 2, 1, Fight! */
+      #countdown { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: italic 800 clamp(90px, 15vw, 190px)/1 var(--heading); color: #fff; text-transform: uppercase; white-space: nowrap; text-shadow: 6px 6px 0 var(--shadow, #12141f), 0 0 24px #12141f99; pointer-events: none; }
+      #countdown.go { color: var(--acid); font-size: clamp(70px, 11vw, 150px); }
+      #countdown.tick { animation: count-pop .9s ease-out forwards; }
+      @keyframes count-pop { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(1.6); } 18% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(.92); } }
+      body.calm #countdown.tick { animation-name: count-calm; }
+      @keyframes count-calm { 0%, 75% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg); } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg); } }
       @keyframes ko-pop { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(.55); } 22% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1.12); } 40% { transform: translate(-50%, -50%) rotate(-4deg) scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -58%) rotate(-4deg) scale(1); } }
       @keyframes ko-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
       @keyframes arc-fade { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
@@ -552,6 +576,7 @@
               <button class="mini" id="copy-link">Copy invite link</button>
             </div>
             <ol class="seats" id="seats"></ol>
+            <div class="fighters mini" id="room-fighters" role="group" aria-label="Your element"></div>
           </section>
           <p class="vote-status" id="vote-status" role="status"></p>
           <div class="map-grid" id="vote-grid"></div>
@@ -578,6 +603,7 @@
       <div class="feed"></div>
       <div id="dmg-arc" aria-hidden="true"></div>
       <div id="ko-banner" role="status" hidden></div>
+      <div id="countdown" role="status" aria-live="assertive" hidden></div>
       <div class="reticle"></div>
       <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="bearing" hidden aria-label="Incoming hit direction"></div>
@@ -608,6 +634,7 @@
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="panel-title">
         <h2 id="panel-title"></h2>
         <div id="result"></div>
+        <div class="fighters mini" id="result-fighters" role="group" aria-label="Your element for the next match" hidden></div>
         <p id="tutorial-summary" hidden></p>
         <div class="buttons">
           <button class="primary" id="continue">Resume</button>
@@ -626,9 +653,12 @@
           <details id="pickups-guide">
             <summary>Pickups</summary>
             <ul class="pickup-list">
-              <li><i style="--c:#ff5d61">✚</i><b>Health</b> White medkit. Heals 35.</li>
-              <li><i style="--c:#39d5c3">▮</i><b>Energy</b> Mint battery. Refills 45 energy for power moves and shields.</li>
-              <li><i style="--c:#ffd23f">ϟ</i><b>Overdrive</b> Gold bolt under a beam of light. Rapid attacks for 7 s and a quarter of your Surge meter. Rarer: it returns after 22 s.</li>
+              <li style="--c:#ff5d61"><span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg></span>
+                <span class="head"><b>Health</b><strong>Heals 35</strong></span><small>Look for a white medkit.</small></li>
+              <li style="--c:#39d5c3"><span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="5" width="9" height="16" rx="2" fill="none" stroke="#12141f" stroke-width="2.2"/><path d="M10 2.5h4v2.5h-4z"/><rect x="10" y="12" width="4" height="6.5" rx=".6"/></svg></span>
+                <span class="head"><b>Energy</b><strong>+45 energy</strong></span><small>For power moves and your shield. Look for a mint battery.</small></li>
+              <li style="--c:#ffd23f"><span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 5 14h6l-2 8 10-13h-6z"/></svg></span>
+                <span class="head"><b>Overdrive</b><strong>Rapid attacks for 7 s</strong></span><small>Plus a quarter of your Surge meter. Look for a gold bolt under a beam of light. Rarer: back 22 s after it's taken.</small></li>
             </ul>
           </details>
           <details id="preferences">
