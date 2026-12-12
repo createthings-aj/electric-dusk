@@ -1,0 +1,50 @@
+{
+ "subject": "chromium",
+ "server": "local",
+ "ping": "203ms",
+ "results": [
+  {
+   "profile": "jitter150",
+   "seconds": 14,
+   "fps": 60,
+   "snapshotsPerSecond": 17.9,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 90,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1.7,
+    "p95": 3.4,
+    "max": 5.6
+   },
+   "snapshotGapMs": {
+    "median": 51.4,
+    "p95": 140.7,
+    "max": 178.9
+   },
+   "pendingMedian": 27,
+   "pendingMax": 35,
+   "ownSpeed": 9,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  }
+ ],
+ "errors": {
+  "subject": [],
+  "other": []
+ },
+ "firstErrorStacks": []
+}

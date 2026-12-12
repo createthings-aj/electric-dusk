@@ -18,6 +18,7 @@ import { mapById } from '../../src/maps'
 import type { MapDef } from '../../src/maps/types'
 import { encodeMatch, unpackInput } from '../../src/net/snapshot'
 import { diff, roundDerived } from '../../src/net/delta'
+import { InputQueue } from '../../src/net/inputQueue'
 import anchorData from '../../src/net/anchors.json'
 import { handleFeedback, handleLog, record } from './beta'
 
@@ -73,8 +74,7 @@ type Game = {
   match: Match
   def: MapDef
   slots: Slot[]
-  queues: Map<string, NetInput[]>
-  acks: Map<string, number>
+  queues: Map<string, InputQueue>
   /** When each player's inputs last arrived (ms). */
   heard: Map<string, number>
   events: NetEvent[]
@@ -114,7 +114,7 @@ function allow(ws: WebSocket, kind: 'any' | 'lobby') {
   if (kind === 'lobby') b.lobby--
   return true
 }
-const isInput = (n: unknown): n is NetInput => Array.isArray(n) && n.length === 6 && n.every((v) => typeof v === 'number' && Number.isFinite(v))
+const isInput = (n: unknown): n is NetInput => Array.isArray(n) && n.length === 6 && n.every((v) => typeof v === 'number' && Number.isFinite(v)) && Number.isInteger(n[0]) && n[0] > 0
 
 export class Room extends DurableObject<Env> {
   private meta?: Meta
@@ -211,7 +211,7 @@ export class Room extends DurableObject<Env> {
       match.humans.add(s.fighter)
       match.inputs[s.fighter] = empty()
     }
-    this.game = { match, def, slots, queues: new Map(), acks: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0, began: Date.now(),
+    this.game = { match, def, slots, queues: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0, began: Date.now(),
       timer: setInterval(() => this.step(), 8) }
     m.phase = 'playing'
     m.startsAt = null
@@ -243,16 +243,13 @@ export class Room extends DurableObject<Env> {
       g.acc -= STEP_MS
       for (const s of g.slots) {
         if (!match.humans.has(s.fighter)) continue
-        const q = g.queues.get(s.id)
-        // A client running ahead builds a queue; drop the backlog so its inputs stay fresh.
-        if (q && q.length > 6) q.splice(0, q.length - 2)
-        const n = q?.shift()
-        if (!n) continue // no new input: keep using the last one
+        // The input made for this tick, or a guess at it when it is late (see InputQueue).
+        const n = g.queues.get(s.id)?.take(g.tick)
+        if (!n) continue
         match.inputs[s.fighter] = unpackInput(n)
         const f = match.fighters[s.fighter]
         if (Number.isFinite(n[4])) f.yaw = n[4]
         if (Number.isFinite(n[5])) f.pitch = Math.max(-1.2, Math.min(1.2, n[5]))
-        g.acks.set(s.id, n[0])
       }
       match.tick(empty())
       g.tick++
@@ -273,7 +270,10 @@ export class Room extends DurableObject<Env> {
     g.events = []
     for (const { ws, a } of this.players()) {
       try {
-        const head = '{"t":"snap","k":' + g.tick + ',"a":' + (g.acks.get(a.id) ?? 0) + ',"e":' + events
+        const q = g.queues.get(a.id)
+        // a: the newest input played for this player. b: run a little fast (1) or slow (-1) to keep a small input buffer.
+        // g: how many of this player's ticks were guesses or cut from a backlog so far (for audits).
+        const head = '{"t":"snap","k":' + g.tick + ',"a":' + (q?.ack ?? 0) + ',"b":' + (q?.pace(g.tick) ?? 0) + ',"g":[' + (q?.guessed ?? 0) + ',' + (q?.trimmed ?? 0) + '],"e":' + events
         if (a.delta && g.sent && g.based.has(ws)) ws.send(head + ',"d":' + (delta ||= JSON.stringify(diff(g.sent, snap) ?? {})) + '}')
         else ws.send(head + ',"s":' + (full ||= JSON.stringify(snap)) + '}')
         based.add(ws)
@@ -348,8 +348,8 @@ export class Room extends DurableObject<Env> {
     if (msg.t === 'in') {
       if (!mine || !this.game || !Array.isArray(msg.i)) return
       let q = this.game.queues.get(mine.id)
-      if (!q) this.game.queues.set(mine.id, (q = []))
-      for (const n of msg.i.slice(0, 20)) if (isInput(n)) q.push(n)
+      if (!q) this.game.queues.set(mine.id, (q = new InputQueue()))
+      for (const n of msg.i.slice(0, 32)) if (isInput(n)) q.push(n)
       this.game.heard.set(mine.id, Date.now())
       const slot = this.game.slots.find((s) => s.id === mine.id)
       if (slot && !this.game.match.humans.has(slot.fighter)) {

@@ -54,7 +54,7 @@ export type ServerMsg =
   | { t: 'start'; map: MapId; seed: number; slots: Slot[] }
   /** k: server tick; a: the last of your inputs it has used; e: events since the last one; then either s, the whole
    * match (encodeMatch), or d, a delta against the previous snapshot on this connection (src/net/delta.ts). */
-  | { t: 'snap'; k: number; a: number; s?: Record<string, unknown>; d?: unknown; e: NetEvent[] }
+  | { t: 'snap'; k: number; a: number; b?: number; s?: Record<string, unknown>; d?: unknown; e: NetEvent[] }
   | { t: 'end' }
   | { t: 'pong'; c: number }
 

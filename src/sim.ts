@@ -507,6 +507,7 @@ export class Match {
         bound = k === 'x' ? bounds.x : bounds.z
       a.p[k] = clamp(prev + a.vel[k] * dt, -bound + R.radius, bound - R.radius)
       let step = a.p.y,
+        stairStep = false,
         blocked = false
       for (const b of colliders) {
         if (
@@ -516,10 +517,15 @@ export class Match {
           a.p.y + height <= b.base + 0.015
         )
           continue
-        if (((a.ground && b.top - a.p.y < .24) || (launchingRamp?.steps.includes(b) && b.top-a.p.y < .46)) &&
-          !colliders.some(c => c.base > a.p.y + 0.1 && c.base < b.top + height && c.top > b.top && contains(c, a.p.x, a.p.z, R.radius)))
+        // A low riser is a step for a fighter on its feet, and for one in the air over the step below it, so
+        // hopping or sliding up stairs keeps its speed. A ledge well above the surface below is still a wall.
+        const ramp = launchingRamp?.steps.includes(b) && b.top - a.p.y < .46
+        const riser = b.top - a.p.y < .24 && (a.ground || b.top - a.groundY < .24)
+        if ((riser || ramp) &&
+          !colliders.some(c => c.base > a.p.y + 0.1 && c.base < b.top + height && c.top > b.top && contains(c, a.p.x, a.p.z, R.radius))) {
           step = Math.max(step, b.top)
-        else {
+          if (!a.ground && !ramp) stairStep = true
+        } else {
           blocked = true
           break
         }
@@ -527,7 +533,11 @@ export class Match {
       if (blocked) {
         a.p[k] = prev
         a.vel[k] = 0
-      } else a.p.y = step
+      } else {
+        // Smooth a mid-hop stair step on screen the way a grounded one is.
+        if (stairStep) a.stairOffset = clamp(a.stairOffset + a.p.y - step, -0.25, 0.25)
+        a.p.y = step
+      }
     }
     if(a.rail && Math.hypot(a.p.x-initialX,a.p.z-initialZ)<a.rail.speed*dt*.42) {
       a.rail=null

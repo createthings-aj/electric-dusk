@@ -1,0 +1,114 @@
+{
+ "subject": "webkit",
+ "results": [
+  {
+   "profile": "clean",
+   "seconds": 12.1,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 28.9,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 90,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "pendingMedian": 7,
+   "pendingMax": 9,
+   "ownSpeed": 10.4,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "hitch100",
+   "seconds": 12.1,
+   "fps": 57,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 27.6,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 90,
+   "starvedTicks": 54,
+   "starvedPerSecond": 4.5,
+   "droppedInputs": 53,
+   "droppedPerSecond": 4.4,
+   "snapshotsWithDrops": 8,
+   "pendingMedian": 6,
+   "pendingMax": 11,
+   "ownSpeed": 10.9,
+   "ownCorrections": {
+    "over1cm": 30,
+    "over10cm": 23,
+    "over50cm": 11,
+    "perSecondOver10cm": 1.91,
+    "p95": 1.416,
+    "max": 1.698,
+    "totalMetres": 14.75
+   }
+  },
+  {
+   "profile": "fps12",
+   "seconds": 12.1,
+   "fps": 12,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 12,
+   "serverTicksPerSecond": 90.1,
+   "clientTicksPerSecond": 90,
+   "starvedTicks": 337,
+   "starvedPerSecond": 27.8,
+   "droppedInputs": 336,
+   "droppedPerSecond": 27.7,
+   "snapshotsWithDrops": 144,
+   "pendingMedian": 15,
+   "pendingMax": 16,
+   "ownSpeed": 11.3,
+   "ownCorrections": {
+    "over1cm": 218,
+    "over10cm": 196,
+    "over50cm": 84,
+    "perSecondOver10cm": 16.16,
+    "p95": 0.93,
+    "max": 1.313,
+    "totalMetres": 96.03
+   }
+  },
+  {
+   "profile": "mouse8k",
+   "seconds": 12.1,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 28.9,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 90,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "pendingMedian": 6,
+   "pendingMax": 9,
+   "ownSpeed": 9.4,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  }
+ ],
+ "errors": {
+  "subject": [],
+  "other": []
+ },
+ "firstErrorStacks": []
+}

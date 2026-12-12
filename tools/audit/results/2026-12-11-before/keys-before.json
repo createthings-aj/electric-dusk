@@ -1,0 +1,282 @@
+{
+ "chromium": {
+  "combos": [
+   {
+    "combo": "Control+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+t",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+s",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+a",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+e",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+f",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+j",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+k",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Shift+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Shift+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Tab",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+c",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Alt+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Meta+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Meta+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "F5",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Tab",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Space",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   }
+  ],
+  "blurWithKeyHeld": {
+   "speedBefore": 7.4,
+   "pausedByBlur": "Paused",
+   "speedWhilePaused": 0,
+   "speedAfterResumeKeyStillDown": 0,
+   "hp": 100
+  },
+  "lostKeyup": {
+   "idle": 1.3,
+   "movingAt200ms": 5.4,
+   "movingAt450ms": 5.7,
+   "stillMovingAfterAnotherKey": 3.8,
+   "afterPressingWAgain": 0,
+   "hp": 46
+  },
+  "releasedWhilePaused": {
+   "speedBefore": 4,
+   "paused": "Paused",
+   "speedAfterResume": 0,
+   "hp": 18
+  },
+  "errors": []
+ },
+ "webkit": {
+  "combos": [
+   {
+    "combo": "Control+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+t",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+s",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+a",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+e",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+f",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+j",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+k",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Shift+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Shift+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+Tab",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Control+c",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Alt+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Meta+w",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Meta+d",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "F5",
+    "pageGotKey": true,
+    "gamePreventedDefault": false,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Tab",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   },
+   {
+    "combo": "Space",
+    "pageGotKey": true,
+    "gamePreventedDefault": true,
+    "pausedAfter": false
+   }
+  ],
+  "blurWithKeyHeld": {
+   "speedBefore": 7.4,
+   "pausedByBlur": "Paused",
+   "speedWhilePaused": 0.1,
+   "speedAfterResumeKeyStillDown": 1.6,
+   "hp": 71.25
+  },
+  "lostKeyup": {
+   "idle": 0,
+   "movingAt200ms": null,
+   "movingAt450ms": null,
+   "stillMovingAfterAnotherKey": null,
+   "afterPressingWAgain": null,
+   "hp": 0
+  },
+  "releasedWhilePaused": {
+   "speedBefore": 7.5,
+   "paused": "Paused",
+   "speedAfterResume": 0,
+   "hp": 100
+  },
+  "errors": []
+ }
+}

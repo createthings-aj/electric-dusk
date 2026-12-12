@@ -11,6 +11,7 @@ import { maps } from '../src/maps'
 import { MAP_IDS, tally, cleanName, isCode, makeCode } from '../src/net/protocol'
 import { encodeMatch, applyMatch, packInput, unpackInput } from '../src/net/snapshot'
 import { diff, patch, roundDerived } from '../src/net/delta'
+import { InputQueue, PRESS_BUTTONS } from '../src/net/inputQueue'
 import { AdaptiveQuality } from '../src/adaptiveQuality'
 import { hitKind, guardedPairs } from '../src/hitKind'
 import fixture from './release-anchors.json'
@@ -256,6 +257,50 @@ check('a buffered landing slide steers, carries overspeed and chains into a jump
   m.move(a, { ...empty(), jump: true }, rules.step)
   assert(a.vel.y > 0)
   assert(Math.hypot(a.vel.x, a.vel.z) >= before - 0.01)
+})
+check('a hop that meets a stair riser keeps its speed, for every fighter, on every map with stairs', () => {
+  let tried = 0
+  try {
+    for (const def of maps) {
+      useMap(def)
+      // Two stair steps, 0.42 m deep, side by side along one axis, the second one riser higher.
+      for (const b of solids) {
+        for (const k of ['x', 'z'] as const) {
+          const depth = k === 'x' ? b.w : b.d
+          if (Math.abs(depth - 0.42) > 0.01) continue
+          for (const dir of [1, -1]) {
+            const c = solids.find((c) => c !== b && Math.abs(c[k] - (b[k] + dir * 0.42)) < 0.01 && Math.abs((k === 'x' ? c.z : c.x) - (k === 'x' ? b.z : b.x)) < 0.01 && c.top - b.top > 0.1 && c.top - b.top < 0.21)
+            if (!c || tried >= 24) continue
+            for (const style of [0, 1, 2, 3])
+              for (const vy of [2, 0.5, -1]) {
+                const m = setup(style),
+                  a = m.me
+                a.p.set(b.x, b.top + 0.04, b.z)
+                a.p[k] = b[k] + dir * 0.1
+                a.previousP.copy(a.p)
+                a.ground = false
+                a.groundY = b.top
+                a.vel.set(0, vy, 0)
+                a.vel[k] = dir * 11
+                a.yaw = k === 'x' ? Math.atan2(dir, 0) : Math.atan2(0, dir)
+                // Until it is over the higher step: by then it has met the riser.
+                let over = false
+                for (let n = 0; n < 6 && !over; n++) {
+                  m.move(a, { ...empty(), z: 1, sprint: true }, rules.step)
+                  over = dir * (a.p[k] - c[k]) > -0.21
+                  assert(Math.abs(a.vel[k]) > 10, `${def.id}: fighter ${style} stopped at a riser (vertical speed ${vy})`)
+                }
+                assert(over && a.p.y >= c.top - 0.01, `${def.id}: fighter ${style} did not get onto the step (vertical speed ${vy})`)
+              }
+            tried++
+          }
+        }
+      }
+    }
+  } finally {
+    useMap(signalWorks)
+  }
+  assert(tried > 4)
 })
 check('all four fighters can clear the vent-to-bridge route while attacking', () => {
   for (const style of [0, 1, 2, 3])
@@ -1075,6 +1120,52 @@ check('online: a snapshot reloads a running match exactly, on every map', () => 
   c.guard = c.melee = true
   const n = packInput(7, c, 1.25, -0.3)
   assert.deepEqual(unpackInput(JSON.parse(JSON.stringify(n))), c)
+})
+
+check('online: the server plays each input on its own tick, guesses late ones and never loses a press', () => {
+  const inp = (seq: number, b = 0, x = 0): [number, number, number, number, number, number] => [seq, x, 1, b, 0.5, 0]
+  const SLIDE = 1 << 2
+  const q = new InputQueue()
+  assert.equal(q.take(0), null) // nothing sent yet
+  for (let s = 1; s <= 3; s++) q.push(inp(s))
+  for (let s = 1; s <= 3; s++) assert.equal(q.take(s)![0], s)
+  assert.equal(q.ack, 3)
+  // Seq 4 is late: the server guesses (no presses), acknowledges it, and moves on.
+  const g = q.take(4)!
+  assert.equal(g[0], 4)
+  assert.equal(g[3] & PRESS_BUTTONS, 0)
+  assert.equal(q.ack, 4)
+  assert.equal(q.pace(4), 1)
+  // Seq 4 arrives with a slide press: it is not played again, but the slide comes out on the next tick.
+  q.push(inp(4, SLIDE))
+  q.push(inp(5))
+  const n = q.take(5)!
+  assert.equal(n[0], 5)
+  assert.ok(n[3] & SLIDE)
+  assert.equal(q.take(6)![3] & SLIDE, 0) // and only once
+  // A guess never repeats a press from the input before it.
+  q.push(inp(6, SLIDE))
+  q.push(inp(7))
+  assert.ok(q.take(7)![3] & SLIDE)
+  q.take(8)
+  assert.equal(q.take(9)![3] & PRESS_BUTTONS, 0)
+  // A long stall stops acknowledging ticks the player never sent.
+  const before = q.ack
+  for (let t = 0; t < 40; t++) q.take(10 + t)
+  assert.ok(q.ack - before <= 18)
+  // A backlog is cut back, keeping its presses.
+  const r = new InputQueue()
+  for (let s = 1; s <= 40; s++) r.push(inp(s, s === 3 ? SLIDE : 0))
+  const first = r.take(0)!
+  assert.ok(first[0] > 30 && first[3] & SLIDE)
+  assert.equal(r.trimmed, 1)
+  // A steady spare queue asks the client to slow down; a rejoin (seq back to 1) starts over.
+  const p = new InputQueue()
+  for (let s = 1; s <= 12; s++) p.push(inp(s))
+  for (let t = 0; t < 400; t++) { p.push(inp(13 + t)); p.take(t) }
+  assert.equal(p.pace(400), -1)
+  p.push(inp(1))
+  assert.equal(p.take(401)![0], 1)
 })
 
 // Golden replay: a seeded four-bot match on every map, hashed tick by tick (every fighter's state and every event).

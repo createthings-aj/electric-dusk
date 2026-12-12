@@ -1,0 +1,316 @@
+{
+ "subject": "chromium",
+ "server": "local",
+ "ping": "1ms",
+ "results": [
+  {
+   "profile": "clean",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90.2,
+   "clientTicksPerSecond": 89.9,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.05,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 0.7,
+    "p95": 1.2,
+    "max": 1.8
+   },
+   "snapshotGapMs": {
+    "median": 53.8,
+    "p95": 64.8,
+    "max": 73.1
+   },
+   "pendingMedian": 8,
+   "pendingMax": 12,
+   "ownSpeed": 9.1,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "lag80",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 89.9,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.04,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1.4,
+    "p95": 2,
+    "max": 3
+   },
+   "snapshotGapMs": {
+    "median": 55.2,
+    "p95": 64.8,
+    "max": 82.3
+   },
+   "pendingMedian": 21,
+   "pendingMax": 25,
+   "ownSpeed": 8.5,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "jitter60",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90.2,
+   "clientTicksPerSecond": 89.9,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.04,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 0.9,
+    "p95": 1.3,
+    "max": 2.2
+   },
+   "snapshotGapMs": {
+    "median": 55.1,
+    "p95": 96.8,
+    "max": 110.6
+   },
+   "pendingMedian": 14,
+   "pendingMax": 20,
+   "ownSpeed": 9.5,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "jitter150",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18.1,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90.4,
+   "clientTicksPerSecond": 90,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1.4,
+    "p95": 2.4,
+    "max": 5.4
+   },
+   "snapshotGapMs": {
+    "median": 42,
+    "p95": 153.3,
+    "max": 180.1
+   },
+   "pendingMedian": 26,
+   "pendingMax": 33,
+   "ownSpeed": 11,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "burst100",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18.1,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90.4,
+   "clientTicksPerSecond": 89.8,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.07,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1,
+    "p95": 2.2,
+    "max": 3.7
+   },
+   "snapshotGapMs": {
+    "median": 97.4,
+    "p95": 100.4,
+    "max": 108
+   },
+   "pendingMedian": 21,
+   "pendingMax": 26,
+   "ownSpeed": 9.6,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "burst200",
+   "seconds": 14,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90.9,
+   "clientTicksPerSecond": 89.9,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.02,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1.6,
+    "p95": 2.5,
+    "max": 4.6
+   },
+   "snapshotGapMs": {
+    "median": 2,
+    "p95": 197,
+    "max": 201.3
+   },
+   "pendingMedian": 35,
+   "pendingMax": 45,
+   "ownSpeed": 10.7,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "lowrate",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 89.4,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.22,
+   "starvedTicks": 0,
+   "starvedPerSecond": 0,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1,
+    "p95": 1.7,
+    "max": 2.9
+   },
+   "snapshotGapMs": {
+    "median": 54.2,
+    "p95": 63.8,
+    "max": 68.8
+   },
+   "pendingMedian": 17,
+   "pendingMax": 27,
+   "ownSpeed": 11.2,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  },
+  {
+   "profile": "spike",
+   "seconds": 14.2,
+   "fps": 60,
+   "snapshotsPerSecond": 18,
+   "inputMessagesPerSecond": 30,
+   "serverTicksPerSecond": 90,
+   "clientTicksPerSecond": 90.8,
+   "counts": "server-reported: starved = guessed ticks, drop = backlog trims",
+   "pacedShare": 0.18,
+   "starvedTicks": 26,
+   "starvedPerSecond": 1.8,
+   "droppedInputs": 0,
+   "droppedPerSecond": 0,
+   "snapshotsWithDrops": 0,
+   "snapshotHandlingMs": {
+    "median": 1.4,
+    "p95": 2.8,
+    "max": 5.4
+   },
+   "snapshotGapMs": {
+    "median": 53.7,
+    "p95": 63,
+    "max": 273.1
+   },
+   "pendingMedian": 26,
+   "pendingMax": 44,
+   "ownSpeed": 10.2,
+   "ownCorrections": {
+    "over1cm": 0,
+    "over10cm": 0,
+    "over50cm": 0,
+    "perSecondOver10cm": 0,
+    "p95": 0,
+    "max": 0,
+    "totalMetres": 0
+   }
+  }
+ ],
+ "errors": {
+  "subject": [],
+  "other": []
+ },
+ "firstErrorStacks": []
+}

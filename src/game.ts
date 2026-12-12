@@ -81,6 +81,8 @@ let settings = {
   musicVolume: 0.65,
   /** True once the player has moved the music slider; until then the music stays at the default above. */
   musicSet: false,
+  /** Ctrl slides as well as C. Off for players whose browser grabs Ctrl shortcuts (Ctrl+W closes a tab on Windows). */
+  ctrlSlide: true,
   level: 0,
   map: 'signal-works',
 }
@@ -194,6 +196,12 @@ for (const name of ['low', 'motion', 'sound', 'music'] as const) {
     settings[name] = box.checked
     applySettings()
   }
+}
+const ctrlSlide = $<HTMLInputElement>('#ctrl-slide')
+ctrlSlide.checked = settings.ctrlSlide
+ctrlSlide.onchange = () => {
+  settings.ctrlSlide = ctrlSlide.checked
+  applySettings()
 }
 const sens = $<HTMLInputElement>('#sens')
 sens.value = String(settings.sens)
@@ -332,6 +340,8 @@ let net: null | {
   seq: number
   pending: NetInput[]
   outbox: NetInput[]
+  /** Clock rate the server asked for (1.05 while our inputs arrive late, 0.97 to drain a spare backlog). */
+  pace: number
   names: Map<number, string>
   over: boolean
   /** Facing comes from the server at the start and after each respawn; after that this browser owns it. */
@@ -358,7 +368,7 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
     match.humans.add(s.fighter)
     match.inputs[s.fighter] = empty()
   }
-  net = { seq: 0, pending: [], outbox: [], names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0, corrections: [] }
+  net = { seq: 0, pending: [], outbox: [], pace: 1, names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0, corrections: [] }
   beginPlay()
   matchStarted('online', msg.map, mine.fighter)
 }
@@ -374,6 +384,8 @@ function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
   applyMatch(match, msg.s!)
   net.k = msg.k
   net.a = msg.a
+  // The server asks for a slightly faster or slower clock to keep a small buffer of this player's inputs.
+  net.pace = msg.b === 1 ? 1.05 : msg.b === -1 ? 0.97 : 1
   net.snaps++
   if (!net.synced || (wasDown && match.me.hp > 0)) {
     yaw = match.me.yaw
@@ -410,7 +422,7 @@ if (autopilot) (window as unknown as Record<string, unknown>).riftMatch = () => 
 // Test hook: ?nettest exposes the online state to browser checks.
 if (new URLSearchParams(location.search).has('nettest'))
   (window as unknown as Record<string, unknown>).riftNet = () => net && {
-    me: match.player, humans: [...match.humans], corrections: net.corrections.slice(-4000), seq: net.seq, k: net.k, a: net.a, snaps: net.snaps, pending: net.pending.length,
+    me: match.player, humans: [...match.humans], corrections: net.corrections.slice(-4000), seq: net.seq, k: net.k, a: net.a, snaps: net.snaps, pending: net.pending.length, pace: net.pace,
     fighters: match.fighters.map((f) => ({ x: f.p.x, y: f.p.y, z: f.p.z, yaw: f.yaw, pitch: f.pitch, hp: f.hp, score: f.score })), time: match.time, remaining: match.remaining,
     offsets: view.drawOffsets.map((o) => o.toArray()), correctionCount: net.corrections.length,
     drawn: view.rigs.map((r) => [r.root.position.x, r.root.position.y, r.root.position.z]), eye: view.eye(),
@@ -768,12 +780,28 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (state !== 'live') return
-  if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'AltLeft')
+  // Cmd shortcuts belong to the browser (Mac). macOS never sends the key-up of a key pressed with Cmd held, so
+  // taking it would leave it stuck down.
+  if (e.metaKey) return
+  // Ctrl and Alt combinations (Ctrl is a slide key) would otherwise bookmark, save, search or print the page.
+  // Browsers keep a few for themselves (Ctrl+W, Ctrl+T, Ctrl+N on Windows and Linux): see beforeunload below.
+  if (e.ctrlKey || e.altKey || e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow'))
     e.preventDefault()
   if (!e.repeat) pressed.add(e.code)
   keys.add(e.code)
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  // Keys released while Cmd was down never report it; let go of everything with Cmd.
+  if (e.code === 'MetaLeft' || e.code === 'MetaRight') keys.clear()
+})
+// A browser shortcut the page cannot cancel (Ctrl+W on Windows) asks before it closes a fight in progress.
+window.addEventListener('beforeunload', (e) => {
+  if (state === 'live' || (net && !net.over)) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+})
 function input() {
   const c = empty(),
     key = (n: string) => keys.has(n),
@@ -782,7 +810,7 @@ function input() {
   c.z = Number(key('KeyW')) - Number(key('KeyS'))
   c.jump = edge('Space') || key('Space')
   c.sprint = key('ShiftLeft') || key('ShiftRight')
-  c.slide = edge('KeyC') || edge('ControlLeft')
+  c.slide = edge('KeyC') || (settings.ctrlSlide ? edge('ControlLeft') : (pressed.delete('ControlLeft'), false))
   c.mobility = edge('KeyE')
   c.guard = edge('KeyQ')
   c.ultimate = edge('KeyR')
@@ -1058,7 +1086,18 @@ let lastHp = 0, lastHurt = -1e9, wasLive = false
 const slowTest = (() => { const q = new URLSearchParams(location.search); return { gpu: Number(q.get('slowgpu')) || 0, cpu: Number(q.get('slowcpu')) || 0 } })()
 if (new URLSearchParams(location.search).has('qualitytest'))
   Object.assign(window as unknown as Record<string, unknown>, { riftQuality: () => ({ ...quality.state(), ratio: renderer.getPixelRatio() }), riftSlow: slowTest })
+// One bad frame must not stop the game: report it and keep the loop running.
+let frameErrors = 0
 function frame(now: number) {
+  try {
+    frameStep(now)
+  } catch (e) {
+    if (frameErrors++ < 5) console.error(e)
+    acc = 0
+  }
+  requestAnimationFrame(frame)
+}
+function frameStep(now: number) {
   const raw = now - prev
   const dt = Math.min(0.12, Math.max(0, raw / 1000))
   prev = now
@@ -1083,7 +1122,7 @@ function frame(now: number) {
     runCountdown(dt)
     acc = 0
   } else if (state === 'live' || (net && state === 'paused')) {
-    acc += dt
+    acc += dt * (net?.pace ?? 1)
     while (acc >= rules.step && !match.ended) {
       const controls = state !== 'live' ? empty() : autopilot && !net ? match.bot(match.me, rules.step) : input()
       if (net) {
@@ -1122,7 +1161,6 @@ function frame(now: number) {
     }
     if (net && !net.over && match.ended) match.ended = false
   }
-  requestAnimationFrame(frame)
 }
 window.addEventListener('resize', () => view.resize())
 view
