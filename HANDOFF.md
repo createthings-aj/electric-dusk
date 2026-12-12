@@ -348,3 +348,41 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 ## Favicon; beta bar beside the Practice button (2026-12-11, deployed)
 - Favicon: src/brand/favicon.svg is the master. It is now "Element diamonds": four element-coloured diamonds (water, fire, earth, air) around the logo's cream spark, chosen by the owner on 2026-12-11. The owner rejected a lone big R on a tile because it looks like the Rockstar Games logo, so don't go back to that. The home-screen PNGs (apple-touch-icon, icon-192, icon-512) put it on the #151724 navy with padding; favicon.ico is transparent. favicon.ico (16/32/48), apple-touch-icon.png (180), icon-192.png and icon-512.png were rendered from it. build.cjs copies them to dist. If the SVG changes, re-render the PNGs and the ICO.
 - Beta bar: the owner wanted the home layout as before. .fighter-id is back at bottom: 8%, and nothing is added under the buttons. The bar sits just right of the Practice button, positioned from .entry, with its bottom exactly level with the button's bottom. It is one row above 1150px and stacked below that; on phones (560px or less) it sits under the button. Measured at 1440, 1280, 1024, 800 and 390 px wide in both browsers: bottoms level, and no overlap with Practice or the super move name.
+
+## Gameplay bug pass: stairs, netcode, keys (2026-12-11, deployed 73935ac)
+
+The owner reported four bugs. Phase 1 (Fable 5.2) reproduced them with scripted input in Chromium and WebKit before any fix; Phases 2 and 3 (Opus 5.5) fixed and shipped them. Before/after numbers: `tools/audit/results/2026-12-11-summary.png` (raw JSON beside it).
+
+- **Stairs momentum (the one deliberate movement change):**
+  - Cause: in `move()`'s collision loop only a grounded fighter could step up a riser. An airborne fighter touching one was treated as hitting a wall, and its speed on that axis was set to zero. A hop up stairs stopped dead in 82–98% of runs; a slide-hop in 83–98%.
+  - Fix: an airborne fighter also steps up a riser under 24 cm, provided it is also under 24 cm above the surface below. A ledge well above the floor (the vent-to-bridge route) is still a wall. The pop is smoothed through `stairOffset`, like a grounded step. Earth's ramp vault is untouched.
+  - After: 0% stopped, 100% speed kept, identical in Node, Chromium and WebKit (`stairs.cjs`).
+  - Golden replay: Signal Works and Monsoon Market are bit-identical. Last Train Depot and Broadcast Peak diverge only at the tick a bot hops onto a riser (`stepdiff.ts`), so those two hashes were re-recorded.
+  - New check: a hop that meets a riser keeps its speed (it fails on the old code).
+- **Fast-movement glitching (packet rate):**
+  - Cause: when an input was late, the server re-ran the previous one (presses included) without advancing the ack. Once more than 6 inputs had queued, it threw away the backlog. The client was pulled back by lost ticks × speed, so the glitch scaled with speed and with how bunched the packets were. A 100 ms hitch or under about 13 fps did the same.
+  - Fix: `src/net/inputQueue.ts`. Each input is played on its own tick.
+    - A late input is guessed: last movement and aim, no presses. That tick is still acknowledged.
+    - When the late input arrives it is not replayed, but its presses carry to the next tick.
+    - Snapshots carry `b` (the server asks the client clock to run 5% fast or 3% slow to keep a small buffer) and `g` (guessed ticks and backlog trims, for audits).
+    - Only a backlog over 30 inputs is trimmed.
+  - Results, corrections over 10 cm per 14 s window:
+    - Jitter, bunched packets, a 10/s uplink, spikes, hitches and 12 fps: 21–241 → 0, in both engines.
+    - Live server over normal wifi: 83–102 per 15 s → 0, except 6 during one real wifi stall.
+  - Cost: about 2–10 more ticks of input buffer on a jittery connection. On a clean one it is unchanged.
+- **Browser shortcuts and stuck keys:**
+  - Ctrl is a slide key, so sliding while moving formed browser shortcuts, and the game cancelled none of them.
+  - Now:
+    - Every Ctrl and Alt combination is cancelled during play.
+    - Keys pressed with Cmd are ignored, because macOS never sends their key-up.
+    - Releasing Cmd clears all held keys.
+    - Leaving the page mid-fight asks first. This matters because Chromium keeps Ctrl+W, Ctrl+T and Ctrl+N in a normal tab, and no page can cancel them; only fullscreen Keyboard Lock can, and the game has no fullscreen mode.
+    - New setting "Ctrl slides too", on by default. C always slides.
+  - Focus loss already paused the game and cleared keys (verified).
+  - Not reproducible in automation: real tab closing, because synthetic keys never reach the browser's own shortcut handling.
+- **Audit extras:**
+  - A fight that started before the arena finished loading left that player out of it, with a bot playing them. It is now held until loading ends (`latestart.cjs`: the old build never joined; the new one does).
+  - The frame loop survives an exception.
+  - Checked and fine: client and server run the same `move` at 90 Hz, snapshot handling costs about 1 ms, and the game recovers fully once the network is clean.
+  - One early Chromium run with 8000 mouse events a second showed 258 corrections. Five reruns didn't reproduce it, so it is treated as a test artefact.
+- **Validated:** 79 checks pass. Every tool was run in Chromium and WebKit, against a local wrangler dev for the shaped profiles and in a private room on the live server for clean ones; no public matches were joined.
