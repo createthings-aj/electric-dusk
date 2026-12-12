@@ -358,8 +358,9 @@ let net: null | {
 const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 // A fight can start before the arena has finished loading (a player who joins quickly, or cold caches after a
 // release): keep the start and begin as soon as it has, rather than leaving the player out of their own fight.
-let startWhenLoaded: Extract<ServerMsg, { t: 'start' }> | null = null
+let startWhenLoaded: Extract<ServerMsg, { t: 'start' }> | null = null, startHeardAt = 0
 function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
+  if (msg !== startWhenLoaded) startHeardAt = performance.now()
   if (!loaded) {
     startWhenLoaded = msg
     return
@@ -377,6 +378,13 @@ function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
   }
   net = { seq: 0, pending: [], outbox: [], pace: 1, names: new Map(msg.slots.map((s: Slot) => [s.fighter, s.name])), over: false, synced: false, k: 0, a: 0, snaps: 0, sentAt: 0, corrections: [] }
   beginPlay()
+  // The server holds the fight still for msg.count seconds: count down the part that is left.
+  const left = (msg.count ?? 0) - (performance.now() - startHeardAt) / 1000
+  if (left > 0) {
+    countdown = left
+    countShown = -1
+    runCountdown(0)
+  } else sfx.matchStart()
   matchStarted('online', msg.map, mine.fighter)
 }
 function onSnapshot(msg: Extract<ServerMsg, { t: 'snap' }>) {
@@ -527,8 +535,6 @@ function beginPlay() {
   paintHUD()
   duckMusic(1)
   surgeWasReady = false
-  // Solo matches count down instead (enter); online, the room counted down before the start.
-  if (net) sfx.matchStart()
 }
 function startTutorial() {
   if (!loaded) return
@@ -1125,12 +1131,13 @@ function frameStep(now: number) {
   total += dt
   if (loaded && (state === 'lobby' || state === 'help')) view.preview(selection, total)
   // Online the fight carries on while the menu is open.
-  if (state === 'live' && countdown > 0 && !net) {
-    // Frozen until the countdown ends; the camera can still look around.
-    runCountdown(dt)
-    acc = 0
-  } else if (state === 'live' || (net && state === 'paused')) {
-    acc += dt * (net?.pace ?? 1)
+  if (state === 'live' || (net && state === 'paused')) {
+    // 3, 2, 1, Fight!: the fight is frozen until the countdown ends; the camera can still look around.
+    // Online it runs on while the menu is open, as the server's does.
+    if (countdown > 0 && (state === 'live' || net)) {
+      runCountdown(dt)
+      acc = 0
+    } else acc += dt * (net?.pace ?? 1)
     while (acc >= rules.step && !match.ended) {
       const controls = state !== 'live' ? empty() : autopilot && !net ? match.bot(match.me, rules.step) : input()
       if (net) {

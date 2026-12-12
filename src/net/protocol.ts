@@ -11,6 +11,8 @@ export const VOTE_SECONDS = 15
 export const QUICK_MIN_PLAYERS = 2
 /** Seconds between the vote result and the fight starting. */
 export const COUNTDOWN_SECONDS = 4
+/** Seconds of 3, 2, 1, Fight! in the arena before an online fight begins (the server holds the sim still). */
+export const FIGHT_COUNT_SECONDS = 3
 /** The server sends a snapshot every this many sim ticks (90 per second). */
 export const SNAPSHOT_TICKS = 5
 
@@ -51,7 +53,7 @@ export type ServerMsg =
   | { t: 'state'; state: RoomState; you: string }
   | { t: 'error'; reason: 'full' | 'bad-room' | 'bad-message' }
   /** The fight begins (or is rejoined): everyone builds the same Match from map and seed. */
-  | { t: 'start'; map: MapId; seed: number; slots: Slot[] }
+  | { t: 'start'; map: MapId; seed: number; slots: Slot[]; count?: number }
   /** k: server tick; a: the last of your inputs it has used; e: events since the last one; then either s, the whole
    * match (encodeMatch), or d, a delta against the previous snapshot on this connection (src/net/delta.ts). */
   | { t: 'snap'; k: number; a: number; b?: number; s?: Record<string, unknown>; d?: unknown; e: NetEvent[] }

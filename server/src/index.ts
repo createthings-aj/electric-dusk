@@ -8,7 +8,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Vector3 } from 'three'
 import {
-  COUNTDOWN_SECONDS, MAX_PLAYERS, QUICK_MIN_PLAYERS, SNAPSHOT_TICKS, VOTE_SECONDS, cleanName, isCode, isMap, makeCode, tally,
+  COUNTDOWN_SECONDS, FIGHT_COUNT_SECONDS, MAX_PLAYERS, QUICK_MIN_PLAYERS, SNAPSHOT_TICKS, VOTE_SECONDS, cleanName, isCode, isMap, makeCode, tally,
   type ClientMsg, type MapId, type NetEvent, type NetInput, type Phase, type RoomState, type Seat, type ServerMsg, type Slot,
 } from '../../src/net/protocol'
 import { Match, empty } from '../../src/sim'
@@ -87,6 +87,8 @@ type Game = {
   timer: ReturnType<typeof setInterval>
   /** When the fight began (ms), for the match record. */
   began: number
+  /** When the in-arena countdown ends and the sim starts (ms). */
+  fightAt: number
 }
 const anchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
 const STEP_MS = rules.step * 1000
@@ -211,13 +213,15 @@ export class Room extends DurableObject<Env> {
       match.humans.add(s.fighter)
       match.inputs[s.fighter] = empty()
     }
-    this.game = { match, def, slots, queues: new Map(), heard: new Map(slots.map((s) => [s.id, Date.now()])), events: [], sent: null, based: new WeakSet(), tick: 0, last: Date.now(), acc: 0, began: Date.now(),
+    // Players see the arena and a 3, 2, 1, Fight! countdown first; the sim (bots included) holds still until it ends.
+    const fightAt = Date.now() + FIGHT_COUNT_SECONDS * 1000
+    this.game = { match, def, slots, queues: new Map(), heard: new Map(slots.map((s) => [s.id, fightAt])), events: [], sent: null, based: new WeakSet(), tick: 0, last: fightAt, acc: 0, began: Date.now(), fightAt,
       timer: setInterval(() => this.step(), 8) }
     m.phase = 'playing'
     m.startsAt = null
     await this.saveMeta()
     this.ctx.waitUntil(record(this.env, 'online-start', { map: m.map!, humans: slots.length, quick: m.quick }))
-    const start = JSON.stringify({ t: 'start', map: m.map!, seed: m.seed!, slots } satisfies ServerMsg)
+    const start = JSON.stringify({ t: 'start', map: m.map!, seed: m.seed!, slots, count: FIGHT_COUNT_SECONDS } satisfies ServerMsg)
     for (const p of players) p.ws.send(start)
     this.broadcast()
   }
@@ -226,6 +230,7 @@ export class Room extends DurableObject<Env> {
     const g = this.game
     if (!g) return
     const now = Date.now()
+    if (now < g.fightAt) return
     g.acc = Math.min(g.acc + now - g.last, STEP_MS * 12)
     g.last = now
     if (g.acc < STEP_MS) return
@@ -385,7 +390,7 @@ export class Room extends DurableObject<Env> {
         this.game.match.humans.add(slot.fighter)
         this.game.match.inputs[slot.fighter] = empty()
         this.game.queues.delete(id)
-        send(ws, { t: 'start', map: m.map!, seed: m.seed!, slots: this.game.slots })
+        send(ws, { t: 'start', map: m.map!, seed: m.seed!, slots: this.game.slots, count: Math.max(0, (this.game.fightAt - Date.now()) / 1000) })
       }
     } else if (!mine) {
       return send(ws, { t: 'error', reason: 'bad-message' })

@@ -32,3 +32,4 @@ Scripts that film and measure the real game for `docs/audit/AUDIT-PLAN.md`. They
 - `latestart.cjs`: slows the arena assets by 12 s and joins a fight at once; the player must still be in it. `ROOT=<checkout>` tests another checkout.
 - `stepdiff.ts`: dumps every fighter's state per tick for the golden-replay matches, to find the first tick where two builds diverge.
 - `results/2026-12-11-*`: before and after data for the gameplay bug pass; `2026-12-11-summary.png` is the overview.
+- `fightcount.cjs`: the 3, 2, 1, Fight! countdown at the start of an online fight on a local `wrangler dev`. Chromium hosts a private room and WebKit joins. It records the countdown timing, checks nobody moves before Fight!, and records when the first snapshot arrives and that W moves the fighter afterwards; frames go to out/fightcount/.

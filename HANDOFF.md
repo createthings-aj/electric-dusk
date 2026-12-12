@@ -386,3 +386,23 @@ The owner reported four bugs. Phase 1 (Fable 5.2) reproduced them with scripted 
   - Checked and fine: client and server run the same `move` at 90 Hz, snapshot handling costs about 1 ms, and the game recovers fully once the network is clean.
   - One early Chromium run with 8000 mouse events a second showed 258 corrections. Five reruns didn't reproduce it, so it is treated as a test artefact.
 - **Validated:** 79 checks pass. Every tool was run in Chromium and WebKit, against a local wrangler dev for the shaped profiles and in a private room on the live server for clean ones; no public matches were joined.
+
+## Online fights count down 3, 2, 1, Fight! (2026-12-12, deployed)
+
+- **Owner asked:** "we also need a countdown before battles begin."
+- **What players see:** online fights now start with the same in-arena 3, 2, 1, Fight! that solo matches use. Players see the arena and can look around while it counts.
+- **Server:**
+  - `beginMatch` sends `start` with `count: 3` (`FIGHT_COUNT_SECONDS`) and holds the sim, bots included, until `fightAt`.
+  - Players' silence timers start at `fightAt`, so the 3 s count cannot turn anyone into a bot.
+  - A rejoin during the count gets the time left.
+- **Client:** counts down whatever is left of `count`, timed from when `start` arrived, which also covers a start held for loading. It sends no inputs until Fight!.
+  - The countdown keeps running while the menu is open, because the server's does.
+  - The start sound now plays only when there is no countdown; Fight! has its own sound.
+- **Solo change:** the solo countdown now draws the arena each frame. Before, the frame loop skipped rendering during the count.
+- **Unchanged:** the room's "Fight in 4 s" after the vote, so the total wait from vote to fight is about 7 s.
+- **Validated:**
+  - `fightcount.cjs`: in both engines, 3, 2, 1 and Fight! appear a second apart. Nothing moves before Fight!, the first snapshot arrives 3.06 s after start, and W moves the fighter afterwards.
+  - Solo countdown checked in both engines.
+  - `latestart.cjs` passes.
+  - 79 checks pass.
+- **Frames:** `tools/audit/results/2026-12-12-online-countdown.png`.
