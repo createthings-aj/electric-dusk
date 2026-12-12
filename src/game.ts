@@ -78,7 +78,9 @@ let settings = {
   sens: 1,
   /** Overall volume and music volume, 0 to 1. */
   volume: 1,
-  musicVolume: 1,
+  musicVolume: 0.65,
+  /** True once the player has moved the music slider; until then the music stays at the default above. */
+  musicSet: false,
   level: 0,
   map: 'signal-works',
 }
@@ -88,7 +90,8 @@ try {
 } catch {}
 if (!(settings.sens >= 0.5 && settings.sens <= 2)) settings.sens = 1
 if (!(settings.volume >= 0 && settings.volume <= 1)) settings.volume = 1
-if (!(settings.musicVolume >= 0 && settings.musicVolume <= 1)) settings.musicVolume = 1
+// Music starts at 65% (100% was too loud). Players who never moved the slider get the new default too.
+if (!settings.musicSet || !(settings.musicVolume >= 0 && settings.musicVolume <= 1)) settings.musicVolume = 0.65
 if (![0, 1, 2].includes(settings.level)) settings.level = 0
 const keys = new Set<string>(),
   buttons = new Set<number>(),
@@ -205,6 +208,7 @@ for (const [id, key] of [['volume', 'volume'], ['music-volume', 'musicVolume']] 
   show()
   slider.oninput = () => {
     settings[key] = Number(slider.value)
+    if (key === 'musicVolume') settings.musicSet = true
     show()
     applySettings()
   }
