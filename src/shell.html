@@ -122,6 +122,8 @@
         display: grid; place-items: center; background: #1e2133e6; box-shadow: 0 3px 0 #0b0d15;
       }
       .icon-btn svg { width: 26px; height: 26px; }
+      .icon-btn svg.cog { fill: currentColor; stroke: none; transition: transform .4s ease; }
+      .icon-btn:hover svg.cog { transform: rotate(45deg); }
       /* Donate: a tilted pill striped in the four element colours, with a heart that beats now and then. */
       .donate {
         /* A sticker beside the logo, with a clear gap so it never covers it. */
@@ -146,7 +148,7 @@
       @media (prefers-reduced-motion: reduce) { .donate-heart svg { animation: none; } .donate { transition: none; } }
       @media (max-width: 900px) { .donate small { display: none; } .donate { padding-right: 16px; } }
       .icon-btn:hover { background: #2f3449; }
-      .fighter-id { position: absolute; right: 5%; bottom: 8%; text-align: right; pointer-events: none; }
+      .fighter-id { position: absolute; right: 5%; bottom: max(8%, 66px); text-align: right; pointer-events: none; }
       .fighter-id span {
         display: inline-block; padding: 5px 11px; border-radius: 6px; background: var(--el); color: var(--ink);
         font: italic 800 16px var(--heading); text-transform: uppercase; letter-spacing: .06em;
@@ -192,7 +194,8 @@
       .field { display: grid; gap: 8px; font: italic 800 17px var(--heading); text-transform: uppercase; }
       .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 600 18px var(--body, inherit); }
       .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-      .beta-bar { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #b9bccb; }
+      /* Bottom right, under the super move name, clear of the lobby buttons. */
+      .beta-bar { position: absolute; right: 5%; bottom: 16px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #d3d6e3; text-shadow: 0 1px 3px #000c, 0 0 8px #0009; }
       #feedback { z-index: 50; }
       .feedback-inner { width: min(620px, 100%); }
       #feedback:not([hidden]) .overlay-inner { animation: ui-in .18s ease-out; }
@@ -456,6 +459,7 @@
       }
       @media (max-width: 900px) {
         .entry { width: min(420px, 60%); margin-left: 3vw; }
+        .beta-bar { position: static; flex-wrap: wrap; justify-content: center; gap: 10px 14px; margin-top: 4px; }
         .fighters { grid-template-columns: repeat(2, 1fr); }
         .slot { width: 56px; font-size: 12px; }
         .slot .face { width: 52px; height: 52px; }
@@ -563,7 +567,7 @@
     </div>
     <div id="lobby">
       <button class="icon-btn" id="guide" aria-label="Controls and settings" title="Controls and settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+        <svg class="cog" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.07 9.81 L22.19 9.93 L22.19 14.07 L19.07 14.19 L18.55 15.45 L20.67 17.75 L17.75 20.67 L15.45 18.55 L14.19 19.07 L14.07 22.19 L9.93 22.19 L9.81 19.07 L8.55 18.55 L6.25 20.67 L3.33 17.75 L5.45 15.45 L4.93 14.19 L1.81 14.07 L1.81 9.93 L4.93 9.81 L5.45 8.55 L3.33 6.25 L6.25 3.33 L8.55 5.45 L9.81 4.93 L9.93 1.81 L14.07 1.81 L14.19 4.93 L15.45 5.45 L17.75 3.33 L20.67 6.25 L18.55 8.55Z M12 8.6a3.4 3.4 0 1 0 0.001 0Z"/></svg>
       </button>
       <section class="entry">
         <div class="logo-row">
@@ -591,11 +595,11 @@
           <button class="secondary" id="online-start">Play online</button>
           <button class="secondary" id="tutorial-start" disabled>Practice as Air</button>
         </div>
+        <footer class="beta-bar"><span id="version">Beta</span><button class="feedback-link feedback-pill" id="feedback-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</button><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
       </section>
       <div class="fighter-id">
         <span>Super move</span><strong id="preview-move">Spiral Palm</strong>
       </div>
-      <footer class="beta-bar"><span id="version">Beta</span><button class="feedback-link feedback-pill" id="feedback-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Send feedback</button><a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></footer>
     </div>
     <div id="feedback" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-title">
       <div class="overlay-inner feedback-inner">

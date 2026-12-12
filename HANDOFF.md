@@ -340,3 +340,7 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 
 ## Music starts at 65% (2026-12-11, deployed)
 - The owner found the music too loud at 100%. `musicVolume` now defaults to 0.65. A `musicSet` flag records whether the player has moved the music slider; until they do, saved settings are reset to 65% on load, so returning players get the new level too.
+
+## Cog settings icon, beta bar bottom right (2026-12-11, deployed)
+- The settings button (#guide) is now a solid cog that turns a little on hover.
+- The beta bar (version, Send feedback, Privacy) moved inside the lobby panel (.entry). On wide screens it is pinned bottom right under the super move name (.fighter-id is now bottom: max(8%, 66px)). At 900px wide or less it sits in the flow under the Practice button. Checked at 1440, 1280, 1024, 800 and 390 px wide in Chromium and WebKit: no overlap.
