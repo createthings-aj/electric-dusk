@@ -132,6 +132,10 @@ const shaper = `(() => {
     const other = LIVE ? null : await open(subjectEngine === 'chromium' ? 'webkit' : 'chromium', url)
     browsers.push(subject); if (other) browsers.push(other)
     const players = other ? [subject, other] : [subject]
+    // Room messages (not snapshots or inputs), printed if the run fails.
+    const roomLog = []
+    subject.page.on('websocket', (w) => { w.on('framereceived', (f) => { const t = String(f.payload); if (!t.startsWith('{"t":"snap"') && !t.includes('pong')) roomLog.push('< ' + t.slice(0, 140)) }); w.on('framesent', (f) => { const t = String(f.payload); if (!t.startsWith('{"t":"in"') && !t.includes('ping')) roomLog.push('> ' + t.slice(0, 140)) }); w.on('close', () => roomLog.push('closed')) })
+    process.on('exit', () => { if (process.exitCode) console.error(roomLog.slice(-14).join('\n')) })
     const stacks = []
     subject.page.on('pageerror', (e) => { if (stacks.length < 3) stacks.push({ at: Date.now(), profile: current, stack: String(e.stack).split('\n').slice(0, 6).join(' | ') }) })
     let current = 'setup'
@@ -221,6 +225,8 @@ const shaper = `(() => {
     console.log(JSON.stringify({ subject: subjectEngine, server: LIVE ? 'live' : 'local', ping: await subject.page.evaluate(() => { const t = document.querySelector('#ping, .ping'); return t ? t.textContent : null }), results, errors, firstErrorStacks: stacks }, null, 1))
   } catch (e) {
     console.error('FAILED: ' + (e && e.stack || e))
+    for (const o of browsers) console.error('page logs:', o.logs.slice(-10).join('\n'))
+    for (const o of browsers) console.error('page state:', await o.page.evaluate(() => ({ status: document.querySelector('#vote-status')?.textContent, online: !document.querySelector('#online')?.hidden, net: window.riftNet ? JSON.stringify(window.riftNet() && { snaps: window.riftNet().snaps }) : null })).catch((x) => String(x)))
     process.exitCode = 1
   } finally {
     for (const o of browsers) await o.browser.close().catch(() => {})

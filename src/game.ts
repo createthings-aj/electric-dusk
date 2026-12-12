@@ -356,8 +356,15 @@ let net: null | {
   corrections: [number, number][]
 } = null
 const onlineAnchors = anchorData.map(([x, y, z]) => new Vector3(x, y, z))
+// A fight can start before the arena has finished loading (a player who joins quickly, or cold caches after a
+// release): keep the start and begin as soon as it has, rather than leaving the player out of their own fight.
+let startWhenLoaded: Extract<ServerMsg, { t: 'start' }> | null = null
 function startOnline(msg: Extract<ServerMsg, { t: 'start' }>) {
-  if (!loaded) return
+  if (!loaded) {
+    startWhenLoaded = msg
+    return
+  }
+  startWhenLoaded = null
   const mine = msg.slots.find((s: Slot) => s.id === playerId)
   if (!mine) return
   for (let i = 0; i < 4; i++) view.clearCorrection(i)
@@ -428,6 +435,7 @@ if (new URLSearchParams(location.search).has('nettest'))
     drawn: view.rigs.map((r) => [r.root.position.x, r.root.position.y, r.root.position.z]), eye: view.eye(),
   }
 function endOnline() {
+  startWhenLoaded = null
   if (!net) return
   net.over = true
   match.ended = true
@@ -1173,6 +1181,7 @@ view
     start.textContent = 'Play!'
     $<HTMLButtonElement>('#tutorial-start').disabled = false
     requestAnimationFrame(frame)
+    if (startWhenLoaded) startOnline(startWhenLoaded)
     // ?mapshots: a developer hook for capturing the map-select pictures (npm run shots).
     if (new URLSearchParams(location.search).has('mapshots')) {
       state = 'shots' as typeof state
