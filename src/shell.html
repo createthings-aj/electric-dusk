@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#151724" />
     <title>Rift Riot</title>
+    <link rel="icon" href="./favicon.ico" sizes="48x48" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <style>
       :root {
         --ink: #151724;
@@ -148,7 +151,7 @@
       @media (prefers-reduced-motion: reduce) { .donate-heart svg { animation: none; } .donate { transition: none; } }
       @media (max-width: 900px) { .donate small { display: none; } .donate { padding-right: 16px; } }
       .icon-btn:hover { background: #2f3449; }
-      .fighter-id { position: absolute; right: 5%; bottom: max(8%, 66px); text-align: right; pointer-events: none; }
+      .fighter-id { position: absolute; right: 5%; bottom: 8%; text-align: right; pointer-events: none; }
       .fighter-id span {
         display: inline-block; padding: 5px 11px; border-radius: 6px; background: var(--el); color: var(--ink);
         font: italic 800 16px var(--heading); text-transform: uppercase; letter-spacing: .06em;
@@ -194,8 +197,9 @@
       .field { display: grid; gap: 8px; font: italic 800 17px var(--heading); text-transform: uppercase; }
       .online-join input { padding: 12px 14px; border-radius: 12px; border: 2px solid #3c4157; background: #12141f; color: inherit; font: 600 18px var(--body, inherit); }
       .join-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-      /* Bottom right, under the super move name, clear of the lobby buttons. */
-      .beta-bar { position: absolute; right: 5%; bottom: 16px; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #d3d6e3; text-shadow: 0 1px 3px #000c, 0 0 8px #0009; }
+      /* Just right of the lobby buttons, its bottom level with the bottom of the Practice button. */
+      .entry { position: relative; }
+      .beta-bar { position: absolute; left: calc(100% + 28px); bottom: 0; width: max-content; min-height: 0; display: flex; gap: 14px; align-items: center; font: 600 13px var(--body, inherit); color: #d3d6e3; text-shadow: 0 1px 3px #000c, 0 0 8px #0009; }
       #feedback { z-index: 50; }
       .feedback-inner { width: min(620px, 100%); }
       #feedback:not([hidden]) .overlay-inner { animation: ui-in .18s ease-out; }
@@ -457,9 +461,10 @@
         .slot { width: 60px; }
         .slot .face { width: 56px; height: 56px; }
       }
+      /* Narrower screens: the bar stacks so it stays clear of the super move name. */
+      @media (max-width: 1150px) { .beta-bar { left: calc(100% + 18px); flex-direction: column; align-items: flex-start; gap: 6px; } }
       @media (max-width: 900px) {
         .entry { width: min(420px, 60%); margin-left: 3vw; }
-        .beta-bar { position: static; flex-wrap: wrap; justify-content: center; gap: 10px 14px; margin-top: 4px; }
         .fighters { grid-template-columns: repeat(2, 1fr); }
         .slot { width: 56px; font-size: 12px; }
         .slot .face { width: 52px; height: 52px; }
@@ -469,6 +474,7 @@
       }
       @media (max-width: 560px) {
         .entry { width: 88%; }
+        .beta-bar { position: static; flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; gap: 8px 14px; }
         .fighter-id { display: none; }
         #lobby { background: #151724d9; }
         .vitals > svg { display: none; }

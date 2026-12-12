@@ -63,4 +63,7 @@ if (process.argv[2]) {
   fs.writeFileSync(path.join(directory, 'index.html'), page.replace('</body>', () => tag + '</body>'))
   fs.writeFileSync(path.join(directory, 'notices.txt'), notices)
   fs.copyFileSync(path.join(root, 'src/privacy.html'), path.join(directory, 'privacy.html'))
+  // Tab and home-screen icons (src/brand).
+  for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'])
+    fs.copyFileSync(path.join(root, 'src/brand', f), path.join(directory, f))
 }

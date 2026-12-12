@@ -344,3 +344,7 @@ AJ approved a new head set, delivered as `Rift-Riot-Claude-Handoff.zip` (patch a
 ## Cog settings icon, beta bar bottom right (2026-12-11, deployed)
 - The settings button (#guide) is now a solid cog that turns a little on hover.
 - The beta bar (version, Send feedback, Privacy) moved inside the lobby panel (.entry). On wide screens it is pinned bottom right under the super move name (.fighter-id is now bottom: max(8%, 66px)). At 900px wide or less it sits in the flow under the Practice button. Checked at 1440, 1280, 1024, 800 and 390 px wide in Chromium and WebKit: no overlap.
+
+## Favicon; beta bar beside the Practice button (2026-12-11, deployed)
+- Favicon: src/brand/favicon.svg is the master (a bold white italic R with a black outline on the dark tile, the logo's four element colours flaring from the corners, and a cream spark). favicon.ico (16/32/48), apple-touch-icon.png (180), icon-192.png and icon-512.png were rendered from it. build.cjs copies them to dist. If the SVG changes, re-render the PNGs and the ICO.
+- Beta bar: the owner wanted the home layout as before. .fighter-id is back at bottom: 8%, and nothing is added under the buttons. The bar sits just right of the Practice button, positioned from .entry, with its bottom exactly level with the button's bottom. It is one row above 1150px and stacked below that; on phones (560px or less) it sits under the button. Measured at 1440, 1280, 1024, 800 and 390 px wide in both browsers: bottoms level, and no overlap with Practice or the super move name.
